@@ -67,12 +67,17 @@ jobs:
                 const treatments = computeAcousticTreatments(layout);
                 applyManualPlacementOverrides(layout, treatments);
                 const collisions = evaluateAllCollisions(layout, treatments);
+                const installationRecords = buildLiveInstallationRecords(layout, treatments.arch);
+                const bracketById = Object.fromEntries(installationRecords.map(r => [r.id, r.bracket]));
+                const bracketPairs = [['FL','FR'],['SBL','SBR'],['TFL','TFR'],['TRL','TRR'],['TFL','TRL'],['TFR','TRR']].map(([a,b]) => { const p=bracketById[a], q=bracketById[b]; return {pair:a+'-'+b, distance:p&&q?Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z):null}; });
                 return {
                   version: 'V37',
                   runtime: 'Chromium browser page; actual V37 HTML and JavaScript',
                   settings: {roomW:state.roomW,roomD:state.roomD,ceilH:state.ceilH,bhDrop:state.bhDrop,bhSpan:state.bhSpan,mlpZ:state.mlpZ,earY:state.earY,standard:state.standard,expertProfile:state.expertProfile,atmosOrient:state.atmosOrient,atmosMountOpt:state.atmosMountOpt,bedMountMode:state.bedMountMode,subCount:state.subCount},
                   optimization: layout.optimization,
                   channels: layout.channels,
+                  installationRecords: installationRecords,
+                  bracketPairs: bracketPairs,
                   treatments: treatments,
                   collisions: collisions,
                   renderedStatus: {
@@ -93,12 +98,14 @@ jobs:
               settings: captured.settings,
               optimizer: captured.optimization,
               channelCount: captured.channels?.length,
+              installationRecordCount: captured.installationRecords?.length,
+              bracketPairs: captured.bracketPairs,
               collisionCount: captured.collisions?.length,
               renderedStatus: captured.renderedStatus,
               browserDiagnostics: captured.browserDiagnostics
             }, null, 2));
             await browser.close();
-            if (!captured.optimization || captured.channels.length !== 11) process.exit(2);
+            if (!captured.optimization || captured.channels.length !== 12 || captured.installationRecords.length !== 12) process.exit(2);
           })().catch(e => { console.error(e); process.exit(1); });
           NODE
           node run-v37.cjs
