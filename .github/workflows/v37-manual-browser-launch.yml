@@ -1,0 +1,118 @@
+name: Launch V37 real-browser verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch containing the V37 verification workflow and HTML
+        required: true
+        default: htw-v37-browser-verification-20261128
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  chromium-optimizer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out selected verification branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Chromium automation
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Run V37 in Chromium and capture live optimizer output
+        run: |
+          mkdir -p artifacts
+          python3 -m http.server 4173 --directory . > /tmp/htw-http.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/3d_home_theater_7_1_4_workstation_updated_v37.html >/dev/null; then break; fi
+            sleep 1
+          done
+          cat > /tmp/run-v37.cjs <<'NODE'
+          const { chromium } = require('playwright');
+          const fs = require('fs');
+          (async () => {
+            const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+            const page = await browser.newPage({ viewport: { width: 1600, height: 1200 } });
+            const pageErrors = [];
+            const consoleErrors = [];
+            page.on('pageerror', e => pageErrors.push(String(e)));
+            page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text()); });
+            await page.goto('http://127.0.0.1:4173/3d_home_theater_7_1_4_workstation_updated_v37.html', { waitUntil: 'domcontentloaded', timeout: 90000 });
+            await page.waitForFunction(() => typeof window.updateAll === 'function' && typeof window.computeMethodologyLayout === 'function' && typeof window.THREE !== 'undefined', { timeout: 90000 });
+            await page.waitForTimeout(5000);
+            const captured = await page.evaluate(() => {
+              const result = eval(`(() => {
+                state.roomW = 228;
+                state.roomD = 209;
+                state.ceilH = 91;
+                state.bhDrop = 11.5;
+                state.bhSpan = 72;
+                state.mlpZ = 126;
+                state.earY = 39;
+                state.standard = 'expert';
+                state.expertProfile = 'mlp70';
+                state.atmosOrient = 'horizontal';
+                state.atmosMountOpt = 2;
+                state.bedMountMode = 'wall';
+                state.subCount = 1;
+                state.manualOverrides = {};
+                const ids = {sliderRoomW:228,sliderRoomD:209,sliderCeilH:91,sliderMlpZ:126,sliderEarY:39,expertPriorityProfile:'mlp70'};
+                Object.entries(ids).forEach(([id,value]) => { const el=document.getElementById(id); if(el) el.value=value; });
+                updateAll();
+                const layout = computeMethodologyLayout('expert');
+                const treatments = computeAcousticTreatments(layout);
+                applyManualPlacementOverrides(layout, treatments);
+                const collisions = evaluateAllCollisions(layout, treatments);
+                return {
+                  version: 'V37',
+                  runtime: 'Chromium browser page; actual V37 HTML and JavaScript',
+                  settings: {roomW:state.roomW,roomD:state.roomD,ceilH:state.ceilH,bhDrop:state.bhDrop,bhSpan:state.bhSpan,mlpZ:state.mlpZ,earY:state.earY,standard:state.standard,expertProfile:state.expertProfile,atmosOrient:state.atmosOrient,atmosMountOpt:state.atmosMountOpt,bedMountMode:state.bedMountMode,subCount:state.subCount},
+                  optimization: layout.optimization,
+                  channels: layout.channels,
+                  treatments: treatments,
+                  collisions: collisions,
+                  renderedStatus: {
+                    optimizer: document.getElementById('expertPriorityScore')?.textContent || null,
+                    globalStatus: document.getElementById('globalStatusText')?.textContent || null,
+                    beamStatus: document.getElementById('hudBeamLine')?.textContent || null,
+                    mountStatus: document.getElementById('hudMountLine')?.textContent || null,
+                    bedStatus: document.getElementById('hudBedLine')?.textContent || null
+                  }
+                };
+              })()`);
+              return JSON.parse(JSON.stringify(result));
+            });
+            captured.browserDiagnostics = {pageErrors, consoleErrors};
+            fs.writeFileSync('artifacts/v37-live-optimizer.json', JSON.stringify(captured, null, 2));
+            await page.screenshot({ path: 'artifacts/v37-live-browser.png', fullPage: true });
+            console.log(JSON.stringify({
+              settings: captured.settings,
+              optimizer: captured.optimization,
+              channelCount: captured.channels?.length,
+              collisionCount: captured.collisions?.length,
+              renderedStatus: captured.renderedStatus,
+              browserDiagnostics: captured.browserDiagnostics
+            }, null, 2));
+            await browser.close();
+            if (!captured.optimization || captured.channels.length !== 11) process.exit(2);
+          })().catch(e => { console.error(e); process.exit(1); });
+          NODE
+          node /tmp/run-v37.cjs
+      - name: Upload live browser results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v37-live-browser-results
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 7
