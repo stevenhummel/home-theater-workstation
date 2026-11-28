@@ -31,7 +31,7 @@ jobs:
             if curl -fsS http://127.0.0.1:4173/3d_home_theater_7_1_4_workstation_updated_v37.html >/dev/null; then break; fi
             sleep 1
           done
-          cat > /tmp/run-v37.cjs <<'NODE'
+          cat > run-v37.cjs <<'NODE'
           const { chromium } = require('playwright');
           const fs = require('fs');
           (async () => {
@@ -101,7 +101,7 @@ jobs:
             if (!captured.optimization || captured.channels.length !== 11) process.exit(2);
           })().catch(e => { console.error(e); process.exit(1); });
           NODE
-          node /tmp/run-v37.cjs
+          node run-v37.cjs
       - name: Upload live browser results
         if: always()
         uses: actions/upload-artifact@v4
