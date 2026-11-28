@@ -1570,9 +1570,9 @@
                     const rearHardwareOffset = 0.55 + 1.25;
                     const option2EdgeClearance = 0.0; // Flush flange edge permitted.
                     const minMountX = -halfW + bracketHalfFootprint + option2EdgeClearance;
-                    const maxMountX = halfW - bracketHalfFootprint - flangeEdgeClearance;
+                    const maxMountX = halfW - bracketHalfFootprint - option2EdgeClearance;
                     const minMountZ = arch.bhStart + bracketHalfFootprint + option2EdgeClearance;
-                    const maxMountZ = arch.bhEnd - bracketHalfFootprint - flangeEdgeClearance;
+                    const maxMountZ = arch.bhEnd - bracketHalfFootprint - option2EdgeClearance;
                     let metrics = getAimedBoxMetrics(speakerX, speakerY, speakerZ, cab);
                     let targetMountX = clampValue(x + metrics.rearOffset.x + metrics.rearNormal.x * rearHardwareOffset, minMountX, maxMountX);
                     let targetMountZ = clampValue(desiredZ + metrics.rearOffset.z + metrics.rearNormal.z * rearHardwareOffset, minMountZ, maxMountZ);
