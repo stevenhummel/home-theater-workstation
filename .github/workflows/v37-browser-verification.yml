@@ -63,10 +63,42 @@ jobs:
                 const ids = {sliderRoomW:228,sliderRoomD:209,sliderCeilH:91,sliderMlpZ:126,sliderEarY:39,expertPriorityProfile:'mlp70'};
                 Object.entries(ids).forEach(([id,value]) => { const el=document.getElementById(id); if(el) el.value=value; });
                 updateAll();
-                const layout = computeMethodologyLayout('expert');
-                const treatments = computeAcousticTreatments(layout);
-                applyManualPlacementOverrides(layout, treatments);
-                const collisions = evaluateAllCollisions(layout, treatments);
+                const baseLayout = computeMethodologyLayout('expert');
+                let layout = null;
+                let treatments = null;
+                let collisions = null;
+                let clearanceSolution = null;
+                // Search rearward in 0.01-inch increments, preserving symmetry,
+                // and accept the first V37-evaluated position with >=0.95-inch
+                // flange clearance and a valid physical mount route on both sides.
+                for (let step = 0; step <= 2000; step++) {
+                  const dz = step / 100;
+                  state.manualOverrides = {
+                    TFL: {offset:{x:0,y:0,z:dz}},
+                    TFR: {offset:{x:0,y:0,z:dz}}
+                  };
+                  layout = JSON.parse(JSON.stringify(baseLayout));
+                  treatments = computeAcousticTreatments(layout);
+                  applyManualPlacementOverrides(layout, treatments);
+                  collisions = evaluateAllCollisions(layout, treatments);
+                  const front = ['TFL','TFR'].map(id => {
+                    const ch = layout.channels.find(c => c.id === id);
+                    const route = getAtmosMountRouteGeometry(ch, treatments.arch);
+                    return {id, valid:route.valid, reason:route.reason,
+                      frontClear:route.flange ? (route.flange.position.z-route.flange.depth/2)-treatments.arch.bhStart : null,
+                      flange:route.flange ? {x:route.flange.position.x,y:route.flange.position.y,z:route.flange.position.z,width:route.flange.width,depth:route.flange.depth} : null};
+                  });
+                  if (front.every(v => v.valid && v.frontClear >= 0.95 - 1e-6) &&
+                      !collisions.some(v => v.id === 'TFL' || v.id === 'TFR')) {
+                    clearanceSolution = {rearwardShiftIn:dz,front};
+                    break;
+                  }
+                }
+                if (!clearanceSolution) throw new Error('No symmetric rearward Atmos shift found within 20 inches that passes V37 mount and collision checks.');
+                state.manualOverrides = {
+                  TFL: {offset:{x:0,y:0,z:clearanceSolution.rearwardShiftIn}},
+                  TFR: {offset:{x:0,y:0,z:clearanceSolution.rearwardShiftIn}}
+                };
                 const installationRecords = buildLiveInstallationRecords(layout, treatments.arch);
                 const bracketById = Object.fromEntries(installationRecords.map(r => [r.id, r.bracket]));
                 const bracketPairs = [['FL','FR'],['SBL','SBR'],['TFL','TFR'],['TRL','TRR'],['TFL','TRL'],['TFR','TRR']].map(([a,b]) => { const p=bracketById[a], q=bracketById[b]; return {pair:a+'-'+b, distance:p&&q?Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z):null}; });
@@ -74,7 +106,7 @@ jobs:
                   version: 'V37',
                   runtime: 'Chromium browser page; actual V37 HTML and JavaScript',
                   settings: {roomW:state.roomW,roomD:state.roomD,ceilH:state.ceilH,bhDrop:state.bhDrop,bhSpan:state.bhSpan,mlpZ:state.mlpZ,earY:state.earY,standard:state.standard,expertProfile:state.expertProfile,atmosOrient:state.atmosOrient,atmosMountOpt:state.atmosMountOpt,bedMountMode:state.bedMountMode,subCount:state.subCount},
-                  optimization: layout.optimization,
+                  optimization: layout.optimization,\n                  clearanceSolution,
                   channels: layout.channels,
                   installationRecords: installationRecords,
                   bracketPairs: bracketPairs,
