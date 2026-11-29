@@ -145,6 +145,33 @@ jobs:
               sweepState.mlpZ=saved.mlpZ;sweepState.atmosMountOpt=saved.atmosMountOpt;sweepState.expertProfile=saved.expertProfile;
               return summary;
             });
+            capture.engineeringDimensionAudit=await page.evaluate(()=>{
+              const D=window.__v38Debug,st=D.getState(),original=st.standard;
+              st.standard='hybrid';
+              if(typeof window.toggleEngineeringBlueprintMode!=='function'||typeof window.updateEngineeringDimensionOverlay!=='function')throw new Error('3D engineering blueprint controls unavailable');
+              window.toggleEngineeringBlueprintMode(true);
+              window.setCameraView('topdown');
+              window.updateEngineeringDimensionOverlay();
+              const svg=document.getElementById('engineeringDimensionOverlay');
+              const expected=[['atm-TFL-TFR','TFL','TFR'],['atm-TRL-TRR','TRL','TRR'],['atm-TFL-TRL','TFL','TRL'],['atm-TFR-TRR','TFR','TRR']];
+              const layout=D.computeMethodologyLayout('hybrid'),byId=Object.fromEntries(layout.channels.map(c=>[c.id,c]));
+              const lines=[...svg.querySelectorAll('[data-dimension-id]')];
+              const checks=expected.map(([id,a,b])=>{
+                const line=lines.find(e=>e.getAttribute('data-dimension-id')===id);
+                const label=svg.querySelector('[data-dimension-label="'+id+'"]');
+                const p=byId[a],q=byId[b];
+                if(!line||!label||!p||!q)return {id,a,b,pass:false,reason:'line, label, or source speaker missing'};
+                const actual=[['x1',p.x],['y1',p.y],['z1',p.z],['x2',q.x],['y2',q.y],['z2',q.z]].map(([k,v])=>Math.abs(Number(line.getAttribute('data-'+k))-v)<0.001);
+                const distance=Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z);
+                const expectedText=window.engineeringFmtInches(distance);
+                const labelHasDistance=label.textContent.includes(expectedText);
+                const projected=['x1','y1','x2','y2'].every(k=>Number.isFinite(Number(line.getAttribute(k))));
+                const visible=line.getAttribute('x1')!==line.getAttribute('x2')||line.getAttribute('y1')!==line.getAttribute('y2');
+                return {id,a,b,distanceInches:distance,expectedLabel:expectedText,actualEndpointsMatch:actual.every(Boolean),labelMatches:labelHasDistance,projected,visible,pass:actual.every(Boolean)&&labelHasDistance&&projected&&visible};
+              });
+              st.standard=original;
+              return {modeActive:document.getElementById('viewportCard').classList.contains('engineering-blueprint-mode'),lineCount:lines.length,checks,pass:checks.length===4&&checks.every(x=>x.pass)};
+            });
             await page.screenshot({path:'v38-1-capture/v38-full-workstation.png',fullPage:true});
             fs.writeFileSync('v38-1-capture/v38-live-installation-records.json',JSON.stringify({capturedAt:new Date().toISOString(),browser:'Playwright Chromium',...capture,pageErrors,consoleErrors},null,2));
             const failures=[];
@@ -207,11 +234,12 @@ jobs:
               const b=v.renderedBlueprintAudit||{};
               if(!b.speakerIdsMatch||!b.mountIdsMatch||!b.scheduleIdsMatch||b.speakerCoordinateMismatches?.length||b.mountCoordinateMismatches?.length)failures.push('Rendered blueprint / schedule mismatch in expert '+profile+': '+JSON.stringify(b));
             }
+            if(!capture.engineeringDimensionAudit?.pass)failures.push('3D Engineering Dimension View failed live Atmos dimension audit: '+JSON.stringify(capture.engineeringDimensionAudit));
             if(!capture.threeLoaded)failures.push('Three.js not loaded');
             if(Object.values(capture.methodologies).length!==9)failures.push('Expected 9 methodology records including Hybrid');
             if(pageErrors.length)failures.push('Page errors: '+pageErrors.join(' | '));
             if(consoleErrors.length)failures.push('Console errors: '+consoleErrors.join(' | '));
-            const out={expertBedComparison:capture.expertBedComparison,hybridBedProfiles:Object.fromEntries(Object.entries(capture.hybridBedProfiles||{}).map(([k,v])=>[k,{optimization:v.optimization,collisions:v.collisions,renderedBlueprintAudit:v.renderedBlueprintAudit}])),expertProfiles:Object.fromEntries(Object.entries(capture.expertProfiles||{}).map(([k,v])=>[k,{objective:v.optimization?.objective,geometry:v.optimization?.geometry,collisions:v.collisions,treatmentAudit:v.treatmentAudit,renderedBlueprintAudit:v.renderedBlueprintAudit}])),methodologies:Object.fromEntries(Object.entries(capture.methodologies).map(([k,v])=>[k,{collisions:v.collisions.length,collisionDetails:v.collisions,optimization:v.optimization,geometry:v.geometry,mountClearances:v.mountClearances,treatmentAudit:v.treatmentAudit,renderedBlueprintAudit:v.renderedBlueprintAudit}])),pageErrors,consoleErrors,failures};
+            const out={engineeringDimensionAudit:capture.engineeringDimensionAudit,expertBedComparison:capture.expertBedComparison,hybridBedProfiles:Object.fromEntries(Object.entries(capture.hybridBedProfiles||{}).map(([k,v])=>[k,{optimization:v.optimization,collisions:v.collisions,renderedBlueprintAudit:v.renderedBlueprintAudit}])),expertProfiles:Object.fromEntries(Object.entries(capture.expertProfiles||{}).map(([k,v])=>[k,{objective:v.optimization?.objective,geometry:v.optimization?.geometry,collisions:v.collisions,treatmentAudit:v.treatmentAudit,renderedBlueprintAudit:v.renderedBlueprintAudit}])),methodologies:Object.fromEntries(Object.entries(capture.methodologies).map(([k,v])=>[k,{collisions:v.collisions.length,collisionDetails:v.collisions,optimization:v.optimization,geometry:v.geometry,mountClearances:v.mountClearances,treatmentAudit:v.treatmentAudit,renderedBlueprintAudit:v.renderedBlueprintAudit}])),pageErrors,consoleErrors,failures};
             fs.writeFileSync('v38-1-capture/v38-validation-summary.json',JSON.stringify(out,null,2));
             console.log(JSON.stringify(out,null,2));
             await browser.close();server.close();
