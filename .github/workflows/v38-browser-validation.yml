@@ -116,3 +116,5 @@ jobs:
 # Rerun after correcting syntax-check expression and artifact directory.
 
 # Rerun after fixing malformed printConstructionBlueprint string.
+
+# Capture directory correction rerun.
