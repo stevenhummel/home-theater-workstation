@@ -1342,7 +1342,19 @@
                 }
             }
 
-            return { segments, flange, valid, reason };
+            const footprintValid = state.atmosMountOpt === 1 || state.atmosMountOpt === 2
+                ? (segments.length > 0 &&
+                   segments.every(([a, b, r]) => segmentWithinBulkheadFootprint(a, b, r)) &&
+                   !!flange &&
+                   Math.abs(flange.position.x) + flange.width / 2 <= arch.halfW + 0.001 &&
+                   flange.position.z - flange.depth / 2 >= arch.bhStart - 0.001 &&
+                   flange.position.z + flange.depth / 2 <= arch.bhEnd + 0.001)
+                : null;
+            if ((state.atmosMountOpt === 1 || state.atmosMountOpt === 2) && valid && !footprintValid) {
+                valid = false;
+                reason = reason || 'Mounting hardware failed the final bulkhead-footprint containment audit';
+            }
+            return { segments, flange, valid, reason, footprintValid };
         }
 
         function computeMethodologyLayoutBase(stdKey, expertGeometry = null) {
@@ -4763,6 +4775,7 @@ function buildLiveInstallationRecords(layout, arch) {
      ? (Math.hypot(targetDelta.x,targetDelta.y,targetDelta.z)<=0.01?'PRESERVED':'DISPLACED — REVIEW')
      : 'NOT APPLICABLE',
    mountRouteStatus:route?(route.valid?'GEOMETRIC ROUTE CLEAR':'HOLD — '+(route.reason||'route invalid')):'NOT APPLICABLE',
+   mountRouteFootprintValid:route?route.footprintValid:null,
    flangeClearance,proposedFlange:proposedMount,proposedFlangeClearance,mountRouteValid:route?route.valid:null,
    bracket:mount,plane,hardware,mountStatus,
    physicalHolePatternVerified:holePatternVerified,
