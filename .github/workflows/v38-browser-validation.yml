@@ -194,7 +194,7 @@ jobs:
             }
             for(const [profile,v] of Object.entries(capture.expertProfiles||{})){
               for(const r of v.speakers.filter(x=>x.group==='Atmos')){
-                const aim=r.aimTarget||{};
+                const aim=r.aim?.target||{};
                 if(!aim||!Number.isFinite(aim.x)||!Number.isFinite(aim.y)||!Number.isFinite(aim.z))failures.push('Expert Atmos aim vector missing for '+profile+'/'+r.id); else {const a={x:aim.x-r.acoustic.x,y:aim.y-r.acoustic.y,z:aim.z-r.acoustic.z},m={x:-r.acoustic.x,y:capture.settings.earY-r.acoustic.y,z:capture.settings.mlpZ-r.acoustic.z};const dot=a.x*m.x+a.y*m.y+a.z*m.z,na=Math.hypot(a.x,a.y,a.z),nm=Math.hypot(m.x,m.y,m.z),err=Math.acos(Math.max(-1,Math.min(1,dot/(na*nm))))*180/Math.PI;if(err>5)failures.push('Expert Atmos aim-to-MLP vector error '+err.toFixed(2)+'° exceeds 5° for '+profile+'/'+r.id);}
                 if(r.mountRouteValid===false&&r.bracket)failures.push('Invalid expert Atmos route exposed bracket datum for '+profile+'/'+r.id);
                 if(capture.settings.atmosMountOpt===2&&r.mountRouteValid===true&&r.mountRouteFootprintValid!==true)failures.push('Expert Option 2 hardware route is not proven inside bulkhead footprint for '+profile+'/'+r.id);
