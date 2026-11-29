@@ -139,7 +139,7 @@ jobs:
                 sweepState.mlpZ=mlpZ;
                 const l=D.computeMethodologyLayout('expert');
                 const rec=D.buildLiveInstallationRecords(l,arch).filter(x=>x.group==='Atmos');
-                summary.option2MlpSweep.push({mlpZ,speakers:rec.map(r=>({id:r.id,acoustic:r.acoustic,bracket:r.bracket,mountRouteValid:r.mountRouteValid,mountRouteFootprintValid:r.mountRouteFootprintValid,aimTarget:r.aimTarget,azDeg:r.azDeg,elevDeg:r.elevDeg,bulkheadBodyCollision:r.bulkheadBodyCollision}))});
+                summary.option2MlpSweep.push({mlpZ,speakers:rec.map(r=>({id:r.id,acoustic:r.acoustic,bracket:r.bracket,mountRouteValid:r.mountRouteValid,mountRouteFootprintValid:r.mountRouteFootprintValid,aim:r.aim,azDeg:r.azDeg,elevDeg:r.elevDeg,bulkheadBodyCollision:r.bulkheadBodyCollision}))});
               }
               sweepState.mlpZ=saved.mlpZ;sweepState.atmosMountOpt=saved.atmosMountOpt;sweepState.expertProfile=saved.expertProfile;
               return summary;
