@@ -50,7 +50,7 @@ jobs:
                 const byId=id=>layout.channels.find(c=>c.id===id);
                 const tfl=byId('TFL'),tfr=byId('TFR'),trl=byId('TRL'),trr=byId('TRR');
                 const spacing=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
-                const mountClearances=layout.channels.filter(c=>c.group==='Atmos').map(c=>({id:c.id,desired:{x:c.id.endsWith('L')?-Math.abs(tfl.x):Math.abs(tfl.x),z:c.desiredZ},actual:{x:c.x,y:c.y,z:c.z},delta:{x:c.x-(c.id.endsWith('L')?-Math.abs(tfl.x):Math.abs(tfl.x)),z:c.z-c.desiredZ},roomEdgeClearances:c.roomEdgeClearances,roomBoundaryViolation:c.roomBoundaryViolation,bulkheadBodyCollision:c.bulkheadBodyCollision,edgeDistNote:c.edgeDistNote,bracketType:c.bracketType}));
+                const mountClearances=layout.channels.filter(c=>c.group==='Atmos').map(c=>({id:c.id,desired:{x:c.x<0?-Math.abs(layout.spans.atmosW/2):Math.abs(layout.spans.atmosW/2),z:c.desiredZ},actual:{x:c.x,y:c.y,z:c.z},delta:{x:c.x-(c.x<0?-Math.abs(layout.spans.atmosW/2):Math.abs(layout.spans.atmosW/2)),z:c.z-c.desiredZ},mountRearPoint:c.mountRearPoint,mountRearNormal:c.mountRearNormal,roomEdgeClearances:c.roomEdgeClearances,roomBoundaryViolation:c.roomBoundaryViolation,bulkheadBodyCollision:c.bulkheadBodyCollision,bracketType:c.bracketType}));
                 summary.methodologies[key]={
                   note:layout.standardNote,spans:layout.spans,optimization:layout.optimization||null,
                   speakers:records,
@@ -59,6 +59,13 @@ jobs:
                   collisions,
                   treatments:{panelCount:treatments.panels?.length||0,panels:treatments.panels||[],beamCollision:treatments.arch?.beamCollision}
                 };
+              }
+              summary.expertProfiles={};
+              for(const profile of ['mlp80','mlp70','mlp60']){
+                state.expertProfile=profile;
+                const l=computeMethodologyLayout('expert');
+                const t=computeAcousticTreatments(l),c=evaluateAllCollisions(l,t),records=buildLiveInstallationRecords(l,arch);
+                summary.expertProfiles[profile]={optimization:l.optimization,collisions:c,speakers:records,geometry:{atmosFront:records.find(x=>x.id==='TFL').acoustic,atmosRear:records.find(x=>x.id==='TRL').acoustic,rearLeft:records.find(x=>x.id==='SBL').acoustic,sideLeft:records.find(x=>x.id==='SL').acoustic}};
               }
               return summary;
             });
