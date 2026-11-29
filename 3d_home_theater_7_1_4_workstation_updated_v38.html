@@ -2273,7 +2273,7 @@
             // the permitted right-wall bay for the nearest collision-free standard/slim
             // panel position, accounting for existing R1-R3 panels and fixed obstacles.
             const r4 = l4.render
-                ? solveNonOverlappingPanelZ(l4.z, halfW - 2.0, rightPanelsForCollision,
+                ? solveReflectionPanelZ(l4.z, halfW - 2.0, rightPanelsForCollision,
                     rightObstructions, rightMinL4, rightMaxL4)
                 : {z:l4.z,valid:false,render:false,w:pw,h:ph,d:pd,variant:'standard',
                    type:'GIK Palomar 4" — Standard',reason:'Priority left reflection panel PNL-L4 is not placed'};
