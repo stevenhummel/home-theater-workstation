@@ -4750,10 +4750,16 @@ function buildLiveInstallationRecords(layout, arch) {
    id:ch.id,name:ch.name,model:ch.model,group:ch.group,
    targetAcoustic:target,targetToInstalledDelta:targetDelta,
    acoustic:{x:ch.x,y:ch.y,z:ch.z},
+   acousticTargetStatus:ch.group==='Atmos'
+     ? (Math.hypot(targetDelta.x,targetDelta.y,targetDelta.z)<=0.01?'PRESERVED':'DISPLACED — REVIEW')
+     : 'NOT APPLICABLE',
+   mountRouteStatus:route?(route.valid?'GEOMETRIC ROUTE CLEAR':'HOLD — '+(route.reason||'route invalid')):'NOT APPLICABLE',
    flangeClearance,mountRouteValid:route?route.valid:null,
    bracket:mount,plane,hardware,mountStatus,
    physicalHolePatternVerified:holePatternVerified,
-   constructionHold:datumHold,
+   constructionHold:route&&!route.valid
+     ? datumHold+'; mount-route failure: '+(route.reason||'unspecified')
+     : datumHold,
    delta:mount?{x:dx,y:dy,z:dz}:null,
    wallLabel,wallClearance,holeInfo,
    aim:{az:aimAz,elev:aimEl,target:aim},
