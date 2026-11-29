@@ -1354,8 +1354,12 @@
             let targetElevDeg = 45.0;
             let standardNote = '';
 
-            // Effective vertical height reference depending on mount option
-            const refVerticalH = state.atmosMountOpt === 2 ? (soffitEarToCeil - 2.0 - cab.h / 2) : (upperEarToCeil - state.bhDrop - 4.5 - cab.h / 2);
+            // Theater at Home / HTG diagram defines A as vertical distance from
+            // the seated-reclined ear to the speaker mounting plane. For Option 2
+            // that is the underside soffit plane; for Option 1 it is the upper ceiling.
+            // Do not substitute cabinet-center height or subtract speaker dimensions.
+            const atmosSpeakerPlaneY = state.atmosMountOpt === 2 ? arch.bhClearY : state.ceilH;
+            const refVerticalH = Math.max(0, atmosSpeakerPlaneY - earY);
 
             switch (stdKey) {
                 case 'expert':
