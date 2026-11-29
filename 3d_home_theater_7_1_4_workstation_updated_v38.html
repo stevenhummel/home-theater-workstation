@@ -3906,7 +3906,7 @@
 
                 if (state.layers.sightlines && ch.group !== 'Sub') {
                     const lineGeo = new THREE.BufferGeometry().setFromPoints([
-                        new THREE.Vector3(ch.x, ch.y, ch.z),
+                        new THREE.Vector3(ch.x, Number.isFinite(ch.tweeterY)?ch.tweeterY:ch.y, ch.z),
                         new THREE.Vector3(0, state.earY, state.mlpZ)
                     ]);
                     const lineMat = new THREE.LineBasicMaterial({
@@ -4981,8 +4981,8 @@ function renderConstructionBlueprint(){
   const actual=ids.reduce((s,id)=>s+Math.abs(rec(id).mlp.az),0)/ids.length;
   return target+' target; modeled '+actual.toFixed(1)+'° average to MLP';
  };
- const meanBracketZ=ids=>ids.reduce((s,id)=>s+(rec(id).bracket?rec(id).bracket.z:rec(id).acoustic.z),0)/ids.length;
- const meanBracketY=ids=>ids.reduce((s,id)=>s+(rec(id).bracket?rec(id).bracket.y:rec(id).acoustic.y),0)/ids.length;
+ const meanBracketZ=ids=>ids.reduce((s,id)=>s+(rec(id).bracket?rec(id).bracket.z:rec(id).cabinetCenter.z),0)/ids.length;
+ const meanBracketY=ids=>ids.reduce((s,id)=>s+(rec(id).bracket?rec(id).bracket.y:rec(id).cabinetCenter.y),0)/ids.length;
  const frontBracketZ=meanBracketZ(['FL','FR']),sideBracketZ=meanBracketZ(['SL','SR']),rearBracketZ=meanBracketZ(['SBL','SBR']);
  const frontAtmosBracketZ=meanBracketZ(['TFL','TFR']),rearAtmosBracketZ=meanBracketZ(['TRL','TRR']);
  const frontBulkheadDistance=arch.bhStart-frontAtmosBracketZ;
