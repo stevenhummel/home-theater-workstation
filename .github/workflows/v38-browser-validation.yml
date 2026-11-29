@@ -133,12 +133,13 @@ jobs:
             for(const [key,v] of Object.entries(capture.methodologies)){
               if(v.speakers.length!==12)failures.push('Incomplete 12-channel installation records for '+key);
               for(const r of v.speakers.filter(x=>x.group==='Atmos')){
-                const d=r.targetToInstalledDelta||{};
-                if(Math.max(Math.abs(d.x||0),Math.abs(d.y||0),Math.abs(d.z||0))>0.01)failures.push('Atmos acoustic target displaced for '+key+'/'+r.id);
+                const aim=r.aimTarget||{};
+                if(Math.abs((aim.x||0))>0.01||Math.abs((aim.y||0)-capture.settings.earY)>0.01||Math.abs((aim.z||0)-capture.settings.mlpZ)>0.01)failures.push('Atmos aim target is not the MLP for '+key+'/'+r.id);
                 if(r.mountRouteValid===false&&r.bracket)failures.push('Invalid Atmos route exposed a construction bracket datum for '+key+'/'+r.id);
                 if(r.mountRouteValid===true&&!r.bracket)failures.push('Valid Atmos route missing its bracket datum for '+key+'/'+r.id);
-                if(r.mountRouteValid===true&&r.mountRouteFootprintValid!==true)failures.push('Atmos hardware route is not proven inside bulkhead footprint for '+key+'/'+r.id);
-                if(r.mountRouteValid===false&&r.mountRouteFootprintValid===true)failures.push('Atmos route marked invalid despite passing footprint audit for '+key+'/'+r.id);
+                if(capture.settings.atmosMountOpt===2&&r.mountRouteValid===true&&r.mountRouteFootprintValid!==true)failures.push('Option 2 hardware route is not proven inside bulkhead footprint for '+key+'/'+r.id);
+                if(capture.settings.atmosMountOpt===1&&r.mountRouteFootprintValid!==null)failures.push('Option 1 should not be constrained to the underside footprint for '+key+'/'+r.id);
+                if(capture.settings.atmosMountOpt===2&&r.mountRouteValid===false&&r.mountRouteFootprintValid===true)failures.push('Option 2 route marked invalid despite passing footprint audit for '+key+'/'+r.id);
               }
               if(v.treatmentAudit?.overlaps?.length)failures.push('Acoustic panel overlap in '+key+': '+JSON.stringify(v.treatmentAudit.overlaps));
               const b=v.renderedBlueprintAudit||{};
@@ -146,10 +147,11 @@ jobs:
             }
             for(const [profile,v] of Object.entries(capture.expertProfiles||{})){
               for(const r of v.speakers.filter(x=>x.group==='Atmos')){
-                const d=r.targetToInstalledDelta||{};
-                if(Math.max(Math.abs(d.x||0),Math.abs(d.y||0),Math.abs(d.z||0))>0.01)failures.push('Atmos acoustic target displaced for expert '+profile+'/'+r.id);
+                const aim=r.aimTarget||{};
+                if(Math.abs((aim.x||0))>0.01||Math.abs((aim.y||0)-capture.settings.earY)>0.01||Math.abs((aim.z||0)-capture.settings.mlpZ)>0.01)failures.push('Expert Atmos aim target is not the MLP for '+profile+'/'+r.id);
                 if(r.mountRouteValid===false&&r.bracket)failures.push('Invalid expert Atmos route exposed bracket datum for '+profile+'/'+r.id);
-                if(r.mountRouteValid===true&&r.mountRouteFootprintValid!==true)failures.push('Expert Atmos hardware route is not proven inside bulkhead footprint for '+profile+'/'+r.id);
+                if(capture.settings.atmosMountOpt===2&&r.mountRouteValid===true&&r.mountRouteFootprintValid!==true)failures.push('Expert Option 2 hardware route is not proven inside bulkhead footprint for '+profile+'/'+r.id);
+                if(capture.settings.atmosMountOpt===1&&r.mountRouteFootprintValid!==null)failures.push('Expert Option 1 should not be constrained to the underside footprint for '+profile+'/'+r.id);
               }
               if(v.treatmentAudit?.overlaps?.length)failures.push('Acoustic panel overlap in expert '+profile+': '+JSON.stringify(v.treatmentAudit.overlaps));
               const b=v.renderedBlueprintAudit||{};
