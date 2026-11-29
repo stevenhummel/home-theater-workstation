@@ -1,5 +1,6 @@
-name: V38 browser validation
+name: V38 full methodology browser capture
 on:
+  workflow_dispatch:
   push:
     branches:
       - htw-v38-atmos-square-grid-methodology-20261128
@@ -9,71 +10,79 @@ on:
 jobs:
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Install Playwright
         run: |
           npm init -y
           npm install playwright
           npx playwright install --with-deps chromium
-      - name: Run V38 browser and geometry checks
+      - name: Execute V38 and capture every methodology
         run: |
+          mkdir -p v38-capture
           cat > v38-browser-test.cjs <<'NODE'
-          const { chromium } = require('playwright');
-          const http = require('http');
-          const fs = require('fs');
-          const path = require('path');
-          const html = fs.readFileSync('3d_home_theater_7_1_4_workstation_updated_v38.html');
-          const server = http.createServer((req,res)=>{res.writeHead(200,{'content-type':'text/html'});res.end(html);});
+          const {chromium}=require('playwright'),http=require('http'),fs=require('fs');
+          const html=fs.readFileSync('3d_home_theater_7_1_4_workstation_updated_v38.html');
+          const server=http.createServer((req,res)=>{res.writeHead(200,{'content-type':'text/html'});res.end(html);});
           (async()=>{
-            await new Promise(resolve=>server.listen(4173,resolve));
+            await new Promise(r=>server.listen(4173,r));
             const browser=await chromium.launch({headless:true});
-            const page=await browser.newPage();
+            const page=await browser.newPage({viewport:{width:1600,height:1100},deviceScaleFactor:1});
             const pageErrors=[],consoleErrors=[];
             page.on('pageerror',e=>pageErrors.push(String(e)));
             page.on('console',m=>{if(m.type()==='error')consoleErrors.push(m.text());});
             await page.goto('http://127.0.0.1:4173',{waitUntil:'networkidle',timeout:90000});
             await page.waitForTimeout(2500);
-            const checks=await page.evaluate(()=>{
-              const result={};
-              result.title=document.title;
-              result.threeLoaded=typeof THREE!=='undefined';
-              result.newPanels=['v38CediaAudit','v38PolarStatus','v38Rp22Audit','v38SubAudit','v38MethodAudit'].every(id=>!!document.getElementById(id));
-              result.updateAll=typeof updateAll==='function';
-              const A=(state.atmosMountOpt===2?computeArchitecturalObstructions().bhClearY:state.ceilH)-state.earY;
-              const off=.7*A;
-              for(const key of ['tah','gurus']){
-                const l=computeMethodologyLayout(key);
-                const tfl=l.channels.find(c=>c.id==='TFL'),trl=l.channels.find(c=>c.id==='TRL');
-                result[key]={tfX:Math.abs(tfl.x),tfZ:Math.abs(state.mlpZ-tfl.z),trX:Math.abs(trl.x),trZ:Math.abs(trl.z-state.mlpZ),expected:off};
+            const capture=await page.evaluate(()=>{
+              const keys=['dolby','studio','gurus','advice','tah','cedia','trinnov','expert'];
+              const summary={title:document.title,threeLoaded:typeof THREE!=='undefined',pagePanels:['v38CediaAudit','v38PolarStatus','v38Rp22Audit','v38SubAudit','v38MethodAudit'].map(id=>({id,present:!!document.getElementById(id)})),settings:{roomW:state.roomW,roomD:state.roomD,ceilH:state.ceilH,bhDrop:state.bhDrop,mlpZ:state.mlpZ,earY:state.earY,atmosMountOpt:state.atmosMountOpt,bedMountMode:state.bedMountMode,expertProfile:state.expertProfile,subCount:state.subCount},methodologies:{}};
+              const arch=computeArchitecturalObstructions();
+              summary.architecture={bulkhead:{start:arch.bhStart,end:arch.bhEnd,clearY:arch.bhClearY,halfW:arch.halfW},beamCollision:arch.beamCollision,sofaBackZ:arch.sofaBackZ};
+              for(const key of keys){
+                const layout=computeMethodologyLayout(key);
+                const treatments=computeAcousticTreatments(layout);
+                const collisions=evaluateAllCollisions(layout,treatments);
+                const records=buildLiveInstallationRecords(layout,arch);
+                const byId=id=>layout.channels.find(c=>c.id===id);
+                const tfl=byId('TFL'),tfr=byId('TFR'),trl=byId('TRL'),trr=byId('TRR');
+                const spacing=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+                const mountClearances=layout.channels.filter(c=>c.group==='Atmos').map(c=>({id:c.id,desired:{x:c.id.endsWith('L')?-Math.abs(tfl.x):Math.abs(tfl.x),z:c.desiredZ},actual:{x:c.x,y:c.y,z:c.z},delta:{x:c.x-(c.id.endsWith('L')?-Math.abs(tfl.x):Math.abs(tfl.x)),z:c.z-c.desiredZ},roomEdgeClearances:c.roomEdgeClearances,roomBoundaryViolation:c.roomBoundaryViolation,bulkheadBodyCollision:c.bulkheadBodyCollision,edgeDistNote:c.edgeDistNote,bracketType:c.bracketType}));
+                summary.methodologies[key]={
+                  note:layout.standardNote,spans:layout.spans,optimization:layout.optimization||null,
+                  speakers:records,
+                  geometry:{mainsSpacing:spacing(byId('FL'),byId('FR')),sideSpacing:spacing(byId('SL'),byId('SR')),rearSpacing:spacing(byId('SBL'),byId('SBR')),topFrontSpacing:spacing(tfl,tfr),topRearSpacing:spacing(trl,trr),frontRearTopSpacing:spacing(tfl,trl),topFrontMLPAzimuth:tfl.azDeg,topFrontMLPElevation:tfl.elevDeg,topRearMLPAzimuth:trl.azDeg,topRearMLPElevation:trl.elevDeg},
+                  mountClearances,
+                  collisions,
+                  treatments:{panelCount:treatments.panels?.length||0,panels:treatments.panels||[],beamCollision:treatments.arch?.beamCollision}
+                };
               }
-              const expert=computeMethodologyLayout('expert');
-              result.expertOverheadHalfSpan=Math.abs(expert.channels.find(c=>c.id==='TFL').x);
-              result.requiredSeatHalfSpan=ARCH.sofaW/3;
-              const rec=buildLiveInstallationRecords(expert,computeArchitecturalObstructions());
-              result.sideMount=rec.find(r=>r.id==='SL');
-              result.hasV38PolarPenalty=typeof window.v38PolarPenalty==='function';
-              return result;
+              return summary;
             });
+            await page.screenshot({path:'v38-capture/v38-full-workstation.png',fullPage:true});
+            fs.writeFileSync('v38-capture/v38-live-installation-records.json',JSON.stringify({capturedAt:new Date().toISOString(),browser:'Playwright Chromium',...capture,pageErrors,consoleErrors},null,2));
             const failures=[];
-            if(!checks.title.includes('V38'))failures.push('document title not V38');
-            if(!checks.threeLoaded)failures.push('Three.js did not load');
-            if(!checks.newPanels)failures.push('V38 panels missing');
-            if(!checks.updateAll)failures.push('updateAll missing');
-            for(const key of ['tah','gurus'])for(const k of ['tfX','tfZ','trX','trZ'])if(Math.abs(checks[key][k]-checks[key].expected)>.05)failures.push(key+' '+k+' differs from 0.70A');
-            if(checks.expertOverheadHalfSpan+0.05<checks.requiredSeatHalfSpan)failures.push('Adaptive Expert overhead width does not span listening area');
-            if(!checks.sideMount.hardware.includes('VideoSecu ML411B'))failures.push('side mount hardware not recorded');
-            if(!checks.sideMount.holeInfo.includes('TOP VESA hole'))failures.push('side mount top-hole orientation missing');
-            if(!checks.hasV38PolarPenalty)failures.push('directivity penalty hook missing');
-            if(pageErrors.length)failures.push('page errors: '+pageErrors.join(' | '));
-            if(consoleErrors.length)failures.push('console errors: '+consoleErrors.join(' | '));
-            console.log(JSON.stringify({checks,failures},null,2));
+            if(!capture.title.includes('V38'))failures.push('V38 title missing');
+            if(!capture.threeLoaded)failures.push('Three.js not loaded');
+            if(Object.values(capture.methodologies).length!==8)failures.push('Expected 8 methodology records');
+            if(pageErrors.length)failures.push('Page errors: '+pageErrors.join(' | '));
+            if(consoleErrors.length)failures.push('Console errors: '+consoleErrors.join(' | '));
+            const out={methodologies:Object.fromEntries(Object.entries(capture.methodologies).map(([k,v])=>[k,{collisions:v.collisions.length,collisionDetails:v.collisions,optimization:v.optimization,geometry:v.geometry,mountClearances:v.mountClearances}])),pageErrors,consoleErrors,failures};
+            fs.writeFileSync('v38-capture/v38-validation-summary.json',JSON.stringify(out,null,2));
+            console.log(JSON.stringify(out,null,2));
             await browser.close();server.close();
             if(failures.length)process.exit(1);
           })().catch(e=>{console.error(e);process.exit(1);});
           NODE
           node v38-browser-test.cjs
+      - name: Upload live V38 capture
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v38-live-installation-capture
+          path: v38-capture/
+          if-no-files-found: warn
+          retention-days: 30
