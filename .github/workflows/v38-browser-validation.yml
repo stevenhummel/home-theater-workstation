@@ -38,15 +38,15 @@ jobs:
             await page.goto('http://127.0.0.1:4173',{waitUntil:'networkidle',timeout:90000});
             await page.waitForTimeout(2500);
             const capture=await page.evaluate(()=>{
-              const keys=['dolby','studio','gurus','advice','tah','cedia','trinnov','expert'];
-              const summary={title:document.title,threeLoaded:typeof THREE!=='undefined',pagePanels:['v38CediaAudit','v38PolarStatus','v38Rp22Audit','v38SubAudit','v38MethodAudit'].map(id=>({id,present:!!document.getElementById(id)})),settings:{roomW:state.roomW,roomD:state.roomD,ceilH:state.ceilH,bhDrop:state.bhDrop,mlpZ:state.mlpZ,earY:state.earY,atmosMountOpt:state.atmosMountOpt,bedMountMode:state.bedMountMode,expertProfile:state.expertProfile,subCount:state.subCount},methodologies:{}};
-              const arch=computeArchitecturalObstructions();
+              const D=window.__v38Debug;if(!D)throw new Error('V38 debug surface missing'); const st=D.getState(); const keys=['dolby','studio','gurus','advice','tah','cedia','trinnov','expert'];
+              const summary={title:document.title,threeLoaded:typeof THREE!=='undefined',pagePanels:['v38CediaAudit','v38PolarStatus','v38Rp22Audit','v38SubAudit','v38MethodAudit'].map(id=>({id,present:!!document.getElementById(id)})),settings:{roomW:st.roomW,roomD:st.roomD,ceilH:st.ceilH,bhDrop:st.bhDrop,mlpZ:st.mlpZ,earY:st.earY,atmosMountOpt:st.atmosMountOpt,bedMountMode:st.bedMountMode,expertProfile:st.expertProfile,subCount:st.subCount},methodologies:{}};
+              const arch=D.computeArchitecturalObstructions();
               summary.architecture={bulkhead:{start:arch.bhStart,end:arch.bhEnd,clearY:arch.bhClearY,halfW:arch.halfW},beamCollision:arch.beamCollision,sofaBackZ:arch.sofaBackZ};
               for(const key of keys){
-                const layout=computeMethodologyLayout(key);
-                const treatments=computeAcousticTreatments(layout);
-                const collisions=evaluateAllCollisions(layout,treatments);
-                const records=buildLiveInstallationRecords(layout,arch);
+                const layout=D.computeMethodologyLayout(key);
+                const treatments=D.computeAcousticTreatments(layout);
+                const collisions=D.evaluateAllCollisions(layout,treatments);
+                const records=D.buildLiveInstallationRecords(layout,arch);
                 const byId=id=>layout.channels.find(c=>c.id===id);
                 const tfl=byId('TFL'),tfr=byId('TFR'),trl=byId('TRL'),trr=byId('TRR');
                 const spacing=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
@@ -62,9 +62,9 @@ jobs:
               }
               summary.expertProfiles={};
               for(const profile of ['mlp80','mlp70','mlp60']){
-                state.expertProfile=profile;
-                const l=computeMethodologyLayout('expert');
-                const t=computeAcousticTreatments(l),c=evaluateAllCollisions(l,t),records=buildLiveInstallationRecords(l,arch);
+                D.setExpertProfile(profile);
+                const l=D.computeMethodologyLayout('expert');
+                const t=D.computeAcousticTreatments(l),c=D.evaluateAllCollisions(l,t),records=D.buildLiveInstallationRecords(l,arch);
                 summary.expertProfiles[profile]={optimization:l.optimization,collisions:c,speakers:records,geometry:{atmosFront:records.find(x=>x.id==='TFL').acoustic,atmosRear:records.find(x=>x.id==='TRL').acoustic,rearLeft:records.find(x=>x.id==='SBL').acoustic,sideLeft:records.find(x=>x.id==='SL').acoustic}};
               }
               return summary;
