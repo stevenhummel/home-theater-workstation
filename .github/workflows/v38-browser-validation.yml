@@ -26,7 +26,7 @@ jobs:
           node - <<'NODE'
           const fs=require('fs');
           const html=fs.readFileSync('3d_home_theater_7_1_4_workstation_updated_v38.html','utf8');
-          const scripts=[...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(m=>m[1]).filter(x=>x.trim());
+          const scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(x=>x.trim());
           scripts.forEach((src,i)=>fs.writeFileSync('/tmp/v38-script-'+i+'.js',src));
           console.log('Inline scripts:',scripts.length);
           NODE
@@ -103,7 +103,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: v38-1-live-installation-capture
-          path: v38-capture/
+          path: v38-1-capture/
           if-no-files-found: warn
           retention-days: 30
 
