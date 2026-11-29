@@ -1822,7 +1822,6 @@
             const base = computeMethodologyLayoutBase(isHybrid ? 'expert' : stdKey);
             if (stdKey !== 'expert' && !isHybrid) return base;
             const savedExpertProfile = state.expertProfile;
-            if (isHybrid) state.expertProfile = 'mlp80';
             const profile = getExpertPriorityProfile();
             const arch = computeArchitecturalObstructions();
             const baseGeometry = {
