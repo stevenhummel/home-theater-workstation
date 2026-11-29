@@ -52,6 +52,22 @@ jobs:
               const summary={title:document.title,threeLoaded:typeof THREE!=='undefined',pagePanels:['v38CediaAudit','v38PolarStatus','v38Rp22Audit','v38SubAudit','v38MethodAudit'].map(id=>({id,present:!!document.getElementById(id)})),settings:{roomW:st.roomW,roomD:st.roomD,ceilH:st.ceilH,bhDrop:st.bhDrop,mlpZ:st.mlpZ,earY:st.earY,atmosMountOpt:st.atmosMountOpt,bedMountMode:st.bedMountMode,expertProfile:st.expertProfile,subCount:st.subCount},methodologies:{}};
               const arch=D.computeArchitecturalObstructions();
               summary.architecture={bulkhead:{start:arch.bhStart,end:arch.bhEnd,clearY:arch.bhClearY,halfW:arch.halfW},beamCollision:arch.beamCollision,sofaBackZ:arch.sofaBackZ};
+              const auditTreatments=t=>{
+                const panels=t.panels||[],targets=t.reflectionTargets||[],overlaps=[];
+                for(let i=0;i<panels.length;i++)for(let j=i+1;j<panels.length;j++){
+                  const a=panels[i],b=panels[j];if(a.render===false||b.render===false||a.wall!==b.wall)continue;
+                  const ox=(a.x+a.d/2+0.1>b.x-b.d/2)&&(a.x-a.d/2-0.1<b.x+b.d/2);
+                  const oy=(a.y+a.h/2+0.1>b.y-b.h/2)&&(a.y-a.h/2-0.1<b.y+b.h/2);
+                  const oz=(a.z+a.w/2+1>b.z-b.w/2)&&(a.z-a.w/2-1<b.z+b.w/2);
+                  if(ox&&oy&&oz)overlaps.push({a:a.id,b:b.id});
+                }
+                const rightTargets=targets.filter(t=>t.wall==='R');
+                const rightPanelCoverage=panels.filter(p=>p.wall==='Right Wall'&&p.render!==false).map(p=>{
+                  const covered=rightTargets.filter(t=>Math.abs(t.x-p.x)<=p.d/2+2&&t.y>=p.y-p.h/2&&t.y<=p.y+p.h/2&&t.z>=p.z-p.w/2&&t.z<=p.z+p.w/2);
+                  return {id:p.id,variant:p.variant,centerZ:p.z,width:p.w,coveredTargetKeys:covered.map(t=>t.key),coveredWeight:covered.reduce((n,t)=>n+(t.weight||0),0)};
+                });
+                return {reflectionTargetCount:targets.length,rightTargetCount:rightTargets.length,rightPanelCoverage,overlaps};
+              };
               for(const key of keys){
                 const layout=D.computeMethodologyLayout(key);
                 const treatments=D.computeAcousticTreatments(layout);
@@ -67,7 +83,8 @@ jobs:
                   geometry:{mainsSpacing:spacing(byId('FL'),byId('FR')),sideSpacing:spacing(byId('SL'),byId('SR')),rearSpacing:spacing(byId('SBL'),byId('SBR')),topFrontSpacing:spacing(tfl,tfr),topRearSpacing:spacing(trl,trr),frontRearTopSpacing:spacing(tfl,trl),topFrontMLPAzimuth:tfl.azDeg,topFrontMLPElevation:tfl.elevDeg,topRearMLPAzimuth:trl.azDeg,topRearMLPElevation:trl.elevDeg},
                   mountClearances,
                   collisions,
-                  treatments:{panelCount:treatments.panels?.length||0,panels:treatments.panels||[],beamCollision:treatments.arch?.beamCollision}
+                  treatmentAudit:auditTreatments(treatments),
+                  treatments:{panelCount:treatments.panels?.length||0,panels:treatments.panels||[],reflectionTargets:treatments.reflectionTargets||[],beamCollision:treatments.arch?.beamCollision}
                 };
               }
               summary.expertProfiles={};
@@ -75,7 +92,7 @@ jobs:
                 D.setExpertProfile(profile);
                 const l=D.computeMethodologyLayout('expert');
                 const t=D.computeAcousticTreatments(l),c=D.evaluateAllCollisions(l,t),records=D.buildLiveInstallationRecords(l,arch);
-                summary.expertProfiles[profile]={optimization:l.optimization,collisions:c,speakers:records,geometry:{atmosFront:records.find(x=>x.id==='TFL').acoustic,atmosRear:records.find(x=>x.id==='TRL').acoustic,rearLeft:records.find(x=>x.id==='SBL').acoustic,sideLeft:records.find(x=>x.id==='SL').acoustic}};
+                summary.expertProfiles[profile]={optimization:l.optimization,collisions:c,speakers:records,treatmentAudit:auditTreatments(t),treatments:{panels:t.panels||[],reflectionTargets:t.reflectionTargets||[]},geometry:{atmosFront:records.find(x=>x.id==='TFL').acoustic,atmosRear:records.find(x=>x.id==='TRL').acoustic,rearLeft:records.find(x=>x.id==='SBL').acoustic,sideLeft:records.find(x=>x.id==='SL').acoustic}};
               }
               return summary;
             });
@@ -85,12 +102,29 @@ jobs:
             if(!capture.title.includes('V38'))failures.push('V38 title missing');
             if(!capture.expertProfiles || Object.keys(capture.expertProfiles).length!==3)failures.push('Expected all three Expert profile runs');
             for(const p of ['mlp80','mlp70','mlp60']) if(!capture.expertProfiles?.[p]?.optimization) failures.push('Missing optimizer result for '+p);
-            for(const [key,v] of Object.entries(capture.methodologies)) if(v.speakers.length!==12) failures.push('Incomplete 12-channel installation records for '+key);
+            for(const [key,v] of Object.entries(capture.methodologies)){
+              if(v.speakers.length!==12)failures.push('Incomplete 12-channel installation records for '+key);
+              for(const r of v.speakers.filter(x=>x.group==='Atmos')){
+                const d=r.targetToInstalledDelta||{};
+                if(Math.max(Math.abs(d.x||0),Math.abs(d.y||0),Math.abs(d.z||0))>0.01)failures.push('Atmos acoustic target displaced for '+key+'/'+r.id);
+                if(r.mountRouteValid===false&&r.bracket)failures.push('Invalid Atmos route exposed a construction bracket datum for '+key+'/'+r.id);
+                if(r.mountRouteValid===true&&!r.bracket)failures.push('Valid Atmos route missing its bracket datum for '+key+'/'+r.id);
+              }
+              if(v.treatmentAudit?.overlaps?.length)failures.push('Acoustic panel overlap in '+key+': '+JSON.stringify(v.treatmentAudit.overlaps));
+            }
+            for(const [profile,v] of Object.entries(capture.expertProfiles||{})){
+              for(const r of v.speakers.filter(x=>x.group==='Atmos')){
+                const d=r.targetToInstalledDelta||{};
+                if(Math.max(Math.abs(d.x||0),Math.abs(d.y||0),Math.abs(d.z||0))>0.01)failures.push('Atmos acoustic target displaced for expert '+profile+'/'+r.id);
+                if(r.mountRouteValid===false&&r.bracket)failures.push('Invalid expert Atmos route exposed bracket datum for '+profile+'/'+r.id);
+              }
+              if(v.treatmentAudit?.overlaps?.length)failures.push('Acoustic panel overlap in expert '+profile+': '+JSON.stringify(v.treatmentAudit.overlaps));
+            }
             if(!capture.threeLoaded)failures.push('Three.js not loaded');
             if(Object.values(capture.methodologies).length!==8)failures.push('Expected 8 methodology records');
             if(pageErrors.length)failures.push('Page errors: '+pageErrors.join(' | '));
             if(consoleErrors.length)failures.push('Console errors: '+consoleErrors.join(' | '));
-            const out={expertProfiles:Object.fromEntries(Object.entries(capture.expertProfiles||{}).map(([k,v])=>[k,{objective:v.optimization?.objective,geometry:v.optimization?.geometry,collisions:v.collisions}])),methodologies:Object.fromEntries(Object.entries(capture.methodologies).map(([k,v])=>[k,{collisions:v.collisions.length,collisionDetails:v.collisions,optimization:v.optimization,geometry:v.geometry,mountClearances:v.mountClearances}])),pageErrors,consoleErrors,failures};
+            const out={expertProfiles:Object.fromEntries(Object.entries(capture.expertProfiles||{}).map(([k,v])=>[k,{objective:v.optimization?.objective,geometry:v.optimization?.geometry,collisions:v.collisions,treatmentAudit:v.treatmentAudit}])),methodologies:Object.fromEntries(Object.entries(capture.methodologies).map(([k,v])=>[k,{collisions:v.collisions.length,collisionDetails:v.collisions,optimization:v.optimization,geometry:v.geometry,mountClearances:v.mountClearances,treatmentAudit:v.treatmentAudit}])),pageErrors,consoleErrors,failures};
             fs.writeFileSync('v38-1-capture/v38-validation-summary.json',JSON.stringify(out,null,2));
             console.log(JSON.stringify(out,null,2));
             await browser.close();server.close();
