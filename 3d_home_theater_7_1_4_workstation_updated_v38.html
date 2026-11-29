@@ -1204,7 +1204,12 @@
                     const clear = testSegments.every(([a, b, r]) =>
                         segmentClearsCabinet(a, b, r) && segmentClearsBulkhead(a, b, r)
                     );
-                    if (clear) {
+                    const flangeFits = !isSoffit || (
+                        Math.abs(escape.x) + 2.75 <= arch.halfW + 0.001 &&
+                        escape.z - 2.75 >= arch.bhStart - 0.001 &&
+                        escape.z + 2.75 <= arch.bhEnd + 0.001
+                    );
+                    if (clear && flangeFits) {
                         segments = testSegments;
                         break;
                     }
@@ -1212,7 +1217,9 @@
                 }
                 if (escapeDistance > 7.0) {
                     valid = false;
-                    reason = 'No collision-free center-rear standoff and vertical pole path';
+                    reason = isSoffit
+                        ? 'No collision-free center-rear route with the complete flange inside the bulkhead underside'
+                        : 'No collision-free center-rear standoff and vertical pole path';
                 }
                 flange = {
                     position: escape ? new THREE.Vector3(escape.x, flangeY, escape.z) : new THREE.Vector3(ch.x, flangeY, ch.z),
@@ -1306,7 +1313,7 @@
                 } else if (state.atmosMountOpt === 2) {
                     const frontClear = (flange.position.z - halfFlangeZ) - arch.bhStart;
                     const rearClear = arch.bhEnd - (flange.position.z + halfFlangeZ);
-                    if (frontClear < 0.0 || rearClear < 0.0) {
+                    if (frontClear < -0.01 || rearClear < -0.01) {
                         valid = false;
                         reason = reason || 'Soffit flange physically overlaps the bulkhead edge';
                     }
@@ -1645,7 +1652,7 @@
                     id, name, group: 'Atmos',
                     model: 'Ascend HTM-200SE2',
                     x: speakerX, y: speakerY, z: speakerZ,
-                    desiredZ,
+                    desiredX: x, desiredZ,
                     bottomY: speakerY - finalMetrics.halfY,
                     dims: cab,
                     anchorSurfaceY, poleLen, poleTopZ,
@@ -4710,6 +4717,16 @@ function buildLiveInstallationRecords(layout, arch) {
    wallClearance=ch.id==='SL'?ch.x-metrics.halfX-(-state.roomW/2+0.4):(state.roomW/2-0.4)-(ch.x+metrics.halfX);
    wallLabel='Side wall to nearest cabinet surface: '+f(wallClearance)+' in (3-in target)';
   }
+  const target = ch.group==='Atmos' ? {x:ch.desiredX,y:ch.y,z:ch.desiredZ} : {x:ch.x,y:ch.y,z:ch.z};
+  const targetDelta = {x:ch.x-target.x,y:ch.y-target.y,z:ch.z-target.z};
+  const route = ch.group==='Atmos' ? getAtmosMountRouteGeometry(ch,arch) : null;
+  const flangeClearance = route?.flange && state.atmosMountOpt===2 ? {
+   left: arch.halfW-(Math.abs(route.flange.position.x)+route.flange.width/2),
+   front: (route.flange.position.z-route.flange.depth/2)-arch.bhStart,
+   rear: arch.bhEnd-(route.flange.position.z+route.flange.depth/2)
+  } : null;
+  if(['SL','SR','SBL','SBR'].includes(ch.id)) mountStatus='DATUM ESTIMATE — TEMPLATE VERIFICATION REQUIRED';
+  if(ch.group==='Atmos' && route && !route.valid) mountStatus='HOLD — NO VERIFIED COLLISION-FREE MOUNT ROUTE';
   const aim=ch.aimTarget||{x:0,y:state.earY,z:state.mlpZ};
   const ax=aim.x-ch.x,ay=aim.y-ch.y,az=aim.z-ch.z;
   const aimAz=Math.atan2(ax,-az)*180/Math.PI;
@@ -4730,7 +4747,9 @@ function buildLiveInstallationRecords(layout, arch) {
   } else if(ch.id==='C') holeInfo='No wall/ceiling holes. Verify console support capacity and anti-tip restraint.';
   return {
    id:ch.id,name:ch.name,model:ch.model,group:ch.group,
+   targetAcoustic:target,targetToInstalledDelta:targetDelta,
    acoustic:{x:ch.x,y:ch.y,z:ch.z},
+   flangeClearance,mountRouteValid:route?route.valid:null,
    bracket:mount,plane,hardware,mountStatus,
    delta:mount?{x:dx,y:dy,z:dz}:null,
    wallLabel,wallClearance,holeInfo,
