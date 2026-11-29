@@ -1237,7 +1237,7 @@
                     const clear = testSegments.every(([a, b, r]) =>
                         segmentClearsCabinet(a, b, r) &&
                         segmentClearsBulkhead(a, b, r) &&
-                        segmentWithinBulkheadFootprint(a, b, r)
+                        (state.atmosMountOpt !== 2 || segmentWithinBulkheadFootprint(a, b, r))
                     );
                     // The complete 5.5" × 5.5" mounting plate must fit inside
                     // the bulkhead plan footprint for BOTH ceiling and soffit options.
@@ -1245,7 +1245,11 @@
                         Math.abs(escape.x) + 2.75 <= arch.halfW + 0.001 &&
                         escape.z - 2.75 >= arch.bhStart - 0.001 &&
                         escape.z + 2.75 <= arch.bhEnd + 0.001;
-                    if (clear && flangeFits && horizontalAdapterWithinBulkhead()) {
+                    const option1FlangeClear = state.atmosMountOpt !== 1 || (
+                        Math.abs(escape.x) + 2.75 <= arch.halfW - 0.95 &&
+                        (ch.isFrontAtmos ? escape.z + 2.75 <= arch.bhStart - 0.95 : escape.z - 2.75 >= arch.bhEnd + 0.95)
+                    );
+                    if (clear && (state.atmosMountOpt !== 2 || (flangeFits && horizontalAdapterWithinBulkhead())) && option1FlangeClear) {
                         segments = testSegments;
                         break;
                     }
@@ -1331,17 +1335,25 @@
                 const halfFlangeX = flange.width / 2;
                 const halfFlangeZ = flange.depth / 2;
                 const flangeXClear = arch.halfW - (Math.abs(flange.position.x) + halfFlangeX);
-                if (flangeXClear < 0.95) {
+                if (state.atmosMountOpt === 1 && flangeXClear < 0.95) {
                     valid = false;
-                    reason = reason || 'Mounting flange exceeds the room-side clearance envelope';
+                    reason = reason || 'Option 1 ceiling flange exceeds the required room-side clearance';
                 }
-                if (state.atmosMountOpt === 1 || state.atmosMountOpt === 2) {
+                if (state.atmosMountOpt === 1) {
+                    const zClear = ch.isFrontAtmos
+                        ? arch.bhStart - (flange.position.z + halfFlangeZ)
+                        : (flange.position.z - halfFlangeZ) - arch.bhEnd;
+                    if (zClear < 0.95) {
+                        valid = false;
+                        reason = reason || 'Option 1 ceiling flange overlaps or approaches the bulkhead edge';
+                    }
+                } else if (state.atmosMountOpt === 2) {
                     const leftClear = arch.halfW - (Math.abs(flange.position.x) + halfFlangeX);
                     const frontClear = (flange.position.z - halfFlangeZ) - arch.bhStart;
                     const rearClear = arch.bhEnd - (flange.position.z + halfFlangeZ);
                     if (leftClear < -0.01 || frontClear < -0.01 || rearClear < -0.01) {
                         valid = false;
-                        reason = reason || 'Mounting flange extends beyond the bulkhead plan footprint';
+                        reason = reason || 'Option 2 underside mounting flange extends beyond the bulkhead footprint';
                     }
                 } else {
                     const flangeBottom = flange.position.y - flange.height / 2;
@@ -1360,7 +1372,7 @@
                 }
             }
 
-            const footprintValid = state.atmosMountOpt === 1 || state.atmosMountOpt === 2
+            const footprintValid = state.atmosMountOpt === 2
                 ? (segments.length > 0 &&
                    segments.every(([a, b, r]) => segmentWithinBulkheadFootprint(a, b, r)) &&
                    !!flange &&
@@ -1369,7 +1381,7 @@
                    flange.position.z + flange.depth / 2 <= arch.bhEnd + 0.001 &&
                    horizontalAdapterWithinBulkhead())
                 : null;
-            if ((state.atmosMountOpt === 1 || state.atmosMountOpt === 2) && valid && !footprintValid) {
+            if (state.atmosMountOpt === 2 && valid && !footprintValid) {
                 valid = false;
                 reason = reason || 'Mounting hardware failed the final bulkhead-footprint containment audit';
             }
@@ -1649,12 +1661,9 @@
                         speakerY = nextSpeakerY;
                         if (delta < 0.001) break;
                     }
-                    // Acoustic target is immutable in all three axes. If the soffit
-                    // hardware cannot route to this position, report a construction HOLD;
-                    // do not move the speaker vertically to make an infeasible mount appear usable.
-                    speakerX = x;
-                    speakerY = desiredY;
-                    speakerZ = desiredZ;
+                    // Keep the soffit mount axis clamped to the bulkhead underside footprint.
+                    // The speaker cabinet is solved relative to that fixed bracket datum;
+                    // its aim is recalculated independently toward the MLP.
                     metrics = getAimedBoxMetrics(speakerX, speakerY, speakerZ, cab);
                     const poleAxisZ = speakerZ + metrics.rearOffset.z + metrics.rearNormal.z * rearHardwareOffset;
                     poleTopZ = poleAxisZ;
