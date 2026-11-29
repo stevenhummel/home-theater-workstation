@@ -98,3 +98,5 @@ jobs:
           retention-days: 30
 
 # V38.1 rerun trigger: 2026-11-29T03:57:58.706Z
+
+# Browser harness updated for explicit V38 debug surface.
