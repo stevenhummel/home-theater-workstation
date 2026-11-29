@@ -92,8 +92,9 @@ jobs:
                   return Math.abs(Number(el.getAttribute('cx'))-ex)>0.02||Math.abs(Number(el.getAttribute('cy'))-ey)>0.02?r.id:null;
                 }).filter(Boolean);
                 const scheduleMatches=JSON.stringify(scheduleIds.slice().sort())===JSON.stringify(expectedSpeakerIds);
+                const atmosDimensionPairs=[...root.querySelectorAll('[data-dimension-pair]')].map(e=>({pair:e.getAttribute('data-dimension-pair'),distance:Number(e.getAttribute('data-distance-inches'))}));
                 st.standard=original;
-                return {speakerMarkerCount:speakerEls.length,mountMarkerCount:mountEls.length,scheduleRowCount:scheduleIds.length,speakerIdsMatch:JSON.stringify(actualSpeakerIds)===JSON.stringify(expectedSpeakerIds),mountIdsMatch:JSON.stringify(actualMountIds)===JSON.stringify(expectedMountIds),scheduleIdsMatch:scheduleMatches,speakerCoordinateMismatches,mountCoordinateMismatches};
+                return {speakerMarkerCount:speakerEls.length,mountMarkerCount:mountEls.length,scheduleRowCount:scheduleIds.length,speakerIdsMatch:JSON.stringify(actualSpeakerIds)===JSON.stringify(expectedSpeakerIds),mountIdsMatch:JSON.stringify(actualMountIds)===JSON.stringify(expectedMountIds),scheduleIdsMatch:scheduleMatches,speakerCoordinateMismatches,mountCoordinateMismatches,atmosDimensionPairs};
               };
               for(const key of keys){
                 const layout=D.computeMethodologyLayout(key);
@@ -192,6 +193,7 @@ jobs:
               if(v.treatmentAudit?.overlaps?.length)failures.push('Acoustic panel overlap in '+key+': '+JSON.stringify(v.treatmentAudit.overlaps));
               const b=v.renderedBlueprintAudit||{};
               if(!b.speakerIdsMatch||!b.mountIdsMatch||!b.scheduleIdsMatch||b.speakerCoordinateMismatches?.length||b.mountCoordinateMismatches?.length)failures.push('Rendered blueprint / schedule mismatch in '+key+': '+JSON.stringify(b));
+              if(key==='hybrid'&&b.atmosDimensionPairs?.length!==4)failures.push('Hybrid blueprint is missing one or more live 3D Atmos bracket dimensions: '+JSON.stringify(b.atmosDimensionPairs));
             }
             for(const [profile,v] of Object.entries(capture.expertProfiles||{})){
               for(const r of v.speakers.filter(x=>x.group==='Atmos')){
