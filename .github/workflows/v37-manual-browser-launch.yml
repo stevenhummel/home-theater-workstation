@@ -65,7 +65,7 @@ jobs:
               state.fixedExpertGeometry = lockedGeometry;
               const source = originalCompute.toString()
                 .replace('targetAz = 145;', 'targetAz = state.rearTargetAngle;')
-                .replace('            };\\n            // Coordinate descent:', '            };\\n            // Hold all dimensions except rearHalfSpan at the fully optimized V37 reference geometry.\\n            const fixedGeometry = state.fixedExpertGeometry || baseGeometry;\\n            Object.keys(ranges).forEach(key => { if (key !== "rearHalfSpan") ranges[key] = [fixedGeometry[key], fixedGeometry[key]]; });\\n            // Coordinate descent:');
+                .replace('            };\n            // Coordinate descent:', '            };\n            // Hold all dimensions except rearHalfSpan at the fully optimized V37 reference geometry.\n            const fixedGeometry = state.fixedExpertGeometry || baseGeometry;\n            Object.keys(ranges).forEach(key => { if (key !== "rearHalfSpan") ranges[key] = [fixedGeometry[key], fixedGeometry[key]]; });\n            // Coordinate descent:');
               if (!source.includes('targetAz = state.rearTargetAngle;') || !source.includes('fully optimized V37 reference geometry')) throw new Error('Could not instrument V37 optimizer for controlled rear-target comparison.');
               computeMethodologyLayout = eval('(' + source + ')');
               const scenarios=[145,146,147,148,149].map(target=>{
