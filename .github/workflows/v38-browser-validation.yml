@@ -1,9 +1,9 @@
-name: V38 full methodology browser capture
+name: V38.1 full methodology and expert-profile browser capture
 on:
   workflow_dispatch:
   push:
     branches:
-      - htw-v38-atmos-square-grid-methodology-20261128
+      - htw-v38-1-construction-readiness-20261129
     paths:
       - '3d_home_theater_7_1_4_workstation_updated_v38.html'
       - '.github/workflows/v38-browser-validation.yml'
@@ -21,9 +21,9 @@ jobs:
           npm init -y
           npm install playwright
           npx playwright install --with-deps chromium
-      - name: Execute V38 and capture every methodology
+      - name: Execute V38.1 and capture every methodology plus Expert profiles
         run: |
-          mkdir -p v38-capture
+          mkdir -p v38-1-capture
           cat > v38-browser-test.cjs <<'NODE'
           const {chromium}=require('playwright'),http=require('http'),fs=require('fs');
           const html=fs.readFileSync('3d_home_theater_7_1_4_workstation_updated_v38.html');
@@ -73,11 +73,14 @@ jobs:
             fs.writeFileSync('v38-capture/v38-live-installation-records.json',JSON.stringify({capturedAt:new Date().toISOString(),browser:'Playwright Chromium',...capture,pageErrors,consoleErrors},null,2));
             const failures=[];
             if(!capture.title.includes('V38'))failures.push('V38 title missing');
+            if(!capture.expertProfiles || Object.keys(capture.expertProfiles).length!==3)failures.push('Expected all three Expert profile runs');
+            for(const p of ['mlp80','mlp70','mlp60']) if(!capture.expertProfiles?.[p]?.optimization) failures.push('Missing optimizer result for '+p);
+            for(const [key,v] of Object.entries(capture.methodologies)) if(v.speakers.length!==12) failures.push('Incomplete 12-channel installation records for '+key);
             if(!capture.threeLoaded)failures.push('Three.js not loaded');
             if(Object.values(capture.methodologies).length!==8)failures.push('Expected 8 methodology records');
             if(pageErrors.length)failures.push('Page errors: '+pageErrors.join(' | '));
             if(consoleErrors.length)failures.push('Console errors: '+consoleErrors.join(' | '));
-            const out={methodologies:Object.fromEntries(Object.entries(capture.methodologies).map(([k,v])=>[k,{collisions:v.collisions.length,collisionDetails:v.collisions,optimization:v.optimization,geometry:v.geometry,mountClearances:v.mountClearances}])),pageErrors,consoleErrors,failures};
+            const out={expertProfiles:Object.fromEntries(Object.entries(capture.expertProfiles||{}).map(([k,v])=>[k,{objective:v.optimization?.objective,geometry:v.optimization?.geometry,collisions:v.collisions}])),methodologies:Object.fromEntries(Object.entries(capture.methodologies).map(([k,v])=>[k,{collisions:v.collisions.length,collisionDetails:v.collisions,optimization:v.optimization,geometry:v.geometry,mountClearances:v.mountClearances}])),pageErrors,consoleErrors,failures};
             fs.writeFileSync('v38-capture/v38-validation-summary.json',JSON.stringify(out,null,2));
             console.log(JSON.stringify(out,null,2));
             await browser.close();server.close();
@@ -89,7 +92,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: v38-live-installation-capture
+          name: v38-1-live-installation-capture
           path: v38-capture/
           if-no-files-found: warn
           retention-days: 30
