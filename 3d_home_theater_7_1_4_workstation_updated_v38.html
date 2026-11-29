@@ -4888,6 +4888,16 @@ function renderConstructionBlueprint(){
  const colors={LCR:'#2563eb',Surround:'#7c3aed',Rear:'#9333ea',Atmos:'#059669',Sub:'#d97706'};
  chs.forEach(ch=>{const x=X(ch.x),y=Z(ch.z),col=colors[ch.group]||'#334155';s+='<line x1="'+x+'" y1="'+y+'" x2="'+X(ch.aimTarget?.x||0)+'" y2="'+Z(ch.aimTarget?.z||state.mlpZ)+'" stroke="'+col+'" stroke-dasharray="4 4" opacity=".5"/><circle data-pick-id="'+ch.id+'" data-pick-type="speaker" style="cursor:pointer" cx="'+x+'" cy="'+y+'" r="7" fill="'+col+'" stroke="white" stroke-width="1.5"/><text x="'+(x+7)+'" y="'+(y-7)+'" font-size="9" font-weight="bold" fill="'+col+'">'+ch.id+'</text>';});
  s+='<rect x="'+(X(0)-8)+'" y="'+(Z(state.mlpZ)-8)+'" width="16" height="16" fill="#111827"/><text x="'+(X(0)+12)+'" y="'+(Z(state.mlpZ)+4)+'" font-size="10" fill="#111827">MLP</text><text x="18" y="85" font-size="10" fill="#334155">DATUM: inside front-left corner at finished floor = X0 / Z0 • X increases across width • Z increases toward rear</text>';
+ // Atmos bracket dimensions are plan-projected lines, but each displayed value is
+ // the same full 3-D Euclidean center-to-center distance used in the schedule.
+ const bpBracketById=Object.fromEntries(installationRecords.map(r=>[r.id,r.bracket]));
+ const bpAtmosPairs=[['TFL','TFR','Top Front L–R'],['TRL','TRR','Top Rear L–R'],['TFL','TRL','Left Front–Rear'],['TFR','TRR','Right Front–Rear']];
+ bpAtmosPairs.forEach(([a,b,label])=>{
+  const p=bpBracketById[a],q=bpBracketById[b];if(!p||!q)return;
+  const d3=Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z),x1=X(p.x),y1=Z(p.z),x2=X(q.x),y2=Z(q.z),mx=(x1+x2)/2,my=(y1+y2)/2;
+  s+='<g data-dimension-pair="'+a+'-'+b+'" data-distance-inches="'+d3.toFixed(3)+'"><line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="#0f766e" stroke-width="1.8" stroke-dasharray="6 3"/><text x="'+mx+'" y="'+(my-7)+'" text-anchor="middle" font-size="9" font-weight="bold" fill="#115e59" stroke="white" stroke-width="3" paint-order="stroke">'+label+' · 3D '+d3.toFixed(2)+'"</text></g>';
+ });
+
  s+='<g font-size="10" fill="#334155"><text x="18" y="'+(oy+rd+48)+'">PLAN LEGEND:</text><text x="110" y="'+(oy+rd+48)+'" fill="#2563eb">● Speakers</text><text x="220" y="'+(oy+rd+48)+'" fill="#6d28d9">■ Acoustic panels</text><text x="370" y="'+(oy+rd+48)+'" fill="#c2410c">■ Bass traps</text><text x="485" y="'+(oy+rd+48)+'" fill="#a16207">● Recessed lights</text><text x="640" y="'+(oy+rd+48)+'" fill="#1d4ed8">■ Doors</text><text x="750" y="'+(oy+rd+48)+'" fill="#854d0e">■ Switches</text></g></svg>';
  constructionBlueprintSVG=s;document.getElementById('constructionBlueprintDrawing').innerHTML=s;
 
