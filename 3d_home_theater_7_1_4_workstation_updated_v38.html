@@ -947,6 +947,8 @@
             sofaChaiseD: 65.0,
             sofaH: 35.0,
             sofaSeatH: 18.5,
+            rearSpeakerCouchClearance: 2.0,
+            rearSpeakerCabinetBottomMinY: 37.0, // 35-inch sofa back + 2-inch minimum clearance
             rearDoorW: 48.0,
             rearDoorH: 80.0,
             leftDoorAnchorWorldZ: 57.0,
@@ -1406,7 +1408,8 @@
 
             const lcrTweeterY = earY;
             const surroundTweeterY = Math.max(earY + 6, 46);
-            const rearTweeterY = Math.max(earY + 6, 46);
+            // THX-265B tweeter is 10 in above cabinet base; cabinet bottom must be >=37 in AFF.
+            const rearTweeterY = Math.max(earY + 6, 46, ARCH.rearSpeakerCabinetBottomMinY + 10.0);
             // Audio Advice explicitly specifies 4'2" (50") tweeter height for both surround pairs.
             const adviceSurroundTweeterY = 50.0;
 
@@ -1742,7 +1745,7 @@
                     : model.includes('THX-265B') ? 10.0
                     : model.includes('HTM-200SE2') ? 5.5 : null;
                 const tweeterOffsetFromCabinetCenter = tweeterFromBase === null ? 0 : tweeterFromBase - h / 2;
-                const tweeterY = y;
+                const tweeterY = (id === 'SBL' || id === 'SBR') ? Math.max(y, ARCH.rearSpeakerCabinetBottomMinY + 10.0) : y;
                 const cabinetCenterY = tweeterY - tweeterOffsetFromCabinetCenter;
                 // WALI SWM201 reach envelope: keep the rear cabinet surface at least
                 // 5.31" from the rear wall. Move only SBL/SBR toward the room if needed.
@@ -2458,6 +2461,11 @@
                 }
 
                 if (ch.id === 'SBL' || ch.id === 'SBR') {
+                    const couchClearance = ch.bottomY - ARCH.sofaH;
+                    if (couchClearance < ARCH.rearSpeakerCouchClearance - 0.01) {
+                        ch.hasCollision = true;
+                        ch.collisionReason = `Rear-surround cabinet clearance ${couchClearance.toFixed(1)} in is below the ${ARCH.rearSpeakerCouchClearance.toFixed(1)} in minimum above the ${ARCH.sofaH.toFixed(1)} in sofa back`;
+                    }
                     const halfW = ch.dims.w / 2;
                     if (Math.abs(ch.x) - halfW < ARCH.rearDoorW / 2 + 2) {
                         ch.hasCollision = true;
@@ -4857,6 +4865,9 @@ function buildLiveInstallationRecords(layout, arch) {
    wallLabel,wallClearance,holeInfo,
    aim:{az:aimAz,elev:aimEl,target:aim},
    mlp:{az:mlpAz,elev:mlpEl,distance:ch.dist3D},
+   dimensions:ch.dims,
+   couchClearance:['SBL','SBR'].includes(ch.id)?{sofaBackY:ARCH.sofaH,cabinetBottomY:ch.bottomY,clearance:ch.bottomY-ARCH.sofaH,minimum:ARCH.rearSpeakerCouchClearance,pass:ch.bottomY-ARCH.sofaH>=ARCH.rearSpeakerCouchClearance-0.01}:null,
+   driverGeometryNote:['SBL','SBR'].includes(ch.id)?'THX-265B midrange is below tweeter; exact midrange-center offset is not verified. Entire cabinet bottom is used as conservative clearance envelope. Verify actual driver/baffle geometry before drilling.':'',
    dimensions:ch.dims,collision:!!ch.hasCollision,collisionReason:ch.collisionReason||''
   };
  });
@@ -4920,6 +4931,8 @@ function renderConstructionBlueprint(){
 
  s+='<g font-size="10" fill="#334155"><text x="18" y="'+(oy+rd+48)+'">PLAN LEGEND:</text><text x="110" y="'+(oy+rd+48)+'" fill="#2563eb">● Speakers</text><text x="220" y="'+(oy+rd+48)+'" fill="#6d28d9">■ Acoustic panels</text><text x="370" y="'+(oy+rd+48)+'" fill="#c2410c">■ Bass traps</text><text x="485" y="'+(oy+rd+48)+'" fill="#a16207">● Recessed lights</text><text x="640" y="'+(oy+rd+48)+'" fill="#1d4ed8">■ Doors</text><text x="750" y="'+(oy+rd+48)+'" fill="#854d0e">■ Switches</text></g></svg>';
  constructionBlueprintSVG=s;document.getElementById('constructionBlueprintDrawing').innerHTML=s;
+ const couchNote='<section class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-slate-800"><b>Rear-surround / sofa clearance — hard constraint</b><br>Sectional back: '+ARCH.sofaH.toFixed(1)+' in AFF; minimum clearance: '+ARCH.rearSpeakerCouchClearance.toFixed(1)+' in; THX-265B cabinet bottom: ≥ '+ARCH.rearSpeakerCabinetBottomMinY.toFixed(1)+' in AFF; minimum tweeter center: 47.0 in AFF (tweeter is 10.0 in above cabinet base). The midrange sits below the tweeter; its exact center offset is unverified, so the entire cabinet envelope is kept clear. Verify actual driver geometry and physical mount template before drilling.</section>';
+ const bpNotes=document.getElementById('constructionBlueprintNotes');if(bpNotes)bpNotes.insertAdjacentHTML('afterbegin',couchNote);
 
  // Unified installation schedule: every displayed value comes from the same records as the plan markers.
  const f2=n=>Number(n).toFixed(2);
@@ -4931,6 +4944,7 @@ function renderConstructionBlueprint(){
   return '<tr data-install-record-id="'+r.id+'" class="'+(r.collision?'bg-red-50':'')+'"><td><b>'+r.id+'</b><br>'+r.name+'<br><small>'+r.model+'</small></td>'+
    '<td>X '+(c.x>=0?'+':'')+f2(c.x)+'<br>Y '+f2(c.y)+' AFF<br>Z '+(c.z-state.roomD/2>=0?'+':'')+f2(c.z-state.roomD/2)+(r.group==='Atmos'?'<br><b>'+r.acousticTargetStatus+'</b><br>Target ΔX/Y/Z '+f2(r.targetToInstalledDelta.x)+' / '+f2(r.targetToInstalledDelta.y)+' / '+f2(r.targetToInstalledDelta.z)+' in':'')+'</td>'+
    '<td>'+(t?'X '+(t.x>=0?'+':'')+f2(t.x)+'<br>Y '+f2(t.y)+' AFF<br>Z '+(t.z-state.roomD/2>=0?'+':'')+f2(t.z-state.roomD/2):'NOT SPECIFIED — use cabinet-center reference')+'</td>'+
+   '<td>'+(r.couchClearance?'<b class="'+(r.couchClearance.pass?'text-emerald-700':'text-red-700')+'">'+f2(r.couchClearance.clearance)+' in above sofa back</b><br>Cabinet bottom '+f2(r.couchClearance.cabinetBottomY)+' in AFF; minimum '+f2(r.couchClearance.minimum)+' in<br><small>'+r.driverGeometryNote+'</small>':'—')+'</td>'+
    '<td>'+r.plane+'<br>'+bracketText+'<br><b>'+r.mountStatus+'</b><br>'+r.mountRouteStatus+'</td>'+
    '<td>'+deltaText+'<br>'+r.wallLabel+'</td>'+
    '<td>Axis az '+f2(a.az)+'°<br>Axis elev '+f2(a.elev)+'°<br>Target X/Y/Z: '+(a.target.x>=0?'+':'')+f2(a.target.x)+' / '+f2(a.target.y)+' / '+((a.target.z-state.roomD/2)>=0?'+':'')+f2(a.target.z-state.roomD/2)+'</td>'+
@@ -4998,7 +5012,7 @@ function renderConstructionBlueprint(){
   {name:'Front Left / Right Speakers',instruction:'Speaker mounting brackets should be located '+ftIn(frontBracketZ)+' from the front wall, with '+pairSpan('FL','FR')+' distance between the center of each front speaker mounting bracket.',angles:anglePair(['FL','FR'],'±28.5° horizontal azimuth')+'; toe-in toward the MLP.'},
   {name:'Center Speaker',instruction:'The center speaker support/mounting datum should be centered on the room centerline and located on the media-console top at '+ftIn(meanBracketY(['C']))+' above finished floor; this is a support location, not a wall bracket.',angles:'0° horizontal azimuth; aimed at seated ear position.'},
   {name:'Side Surround Speakers',instruction:'Speaker mounting brackets should be located '+ftIn(sideBracketZ)+' from the front wall, with '+pairSpan('SL','SR')+' distance between the center of each side-surround mounting bracket.',angles:anglePair(['SL','SR'],'93° horizontal azimuth')+'; maintain the modeled 3-inch wall clearance.'},
-  {name:'Rear Surround Speakers',instruction:'Speaker mounting brackets should be located '+ftIn(state.roomD-rearBracketZ)+' from the rear wall, with '+pairSpan('SBL','SBR')+' distance between the center of each rear-surround mounting bracket.',angles:anglePair(['SBL','SBR'],'145° horizontal azimuth')+'; aim toward the weighted listening target.'},
+  {name:'Rear Surround Speakers',instruction:'Speaker mounting brackets should be located '+ftIn(state.roomD-rearBracketZ)+' from the rear wall, with '+pairSpan('SBL','SBR')+' distance between bracket centers. THX-265B tweeter center must be at least 47.0 in AFF so cabinet bottom is at least 37.0 in AFF: 2.0 in clearance above the 35.0-in sofa back.',angles:anglePair(['SBL','SBR'],'145° horizontal azimuth')+'; aim tweeter toward weighted listening target. Midrange is below tweeter; exact center offset is unverified, so whole-cabinet clearance is the conservative envelope.'},
   {name:'Front Atmos Speakers',instruction:'Speaker mounting brackets should be located '+frontBulkheadText+', with '+atmFrontPair+' distance between the center of each front Atmos mounting bracket.',angles:anglePair(['TFL','TFR'],'45° horizontal azimuth')+'; elevation target 48° (actual modeled elevation '+Math.abs(avg(['TFL','TFR'],'elev')).toFixed(1)+'° average to MLP).'},
   {name:'Rear Atmos Speakers',instruction:'Speaker mounting brackets should be located '+rearBulkheadText+', with '+atmRearPair+' distance between the center of each rear Atmos mounting bracket.',angles:anglePair(['TRL','TRR'],'135° horizontal azimuth')+'; elevation target 48° (actual modeled elevation '+Math.abs(avg(['TRL','TRR'],'elev')).toFixed(1)+'° average to MLP).'},
   {name:'Atmos Front-to-Rear Alignment',instruction:'The left front-to-rear Atmos bracket centers should be '+atmLeftRun+' apart; the right front-to-rear Atmos bracket centers should be '+atmRightRun+' apart.',angles:'Front/rear overhead pairs should remain symmetrical about the room centerline.'}
