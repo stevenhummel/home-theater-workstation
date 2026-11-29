@@ -83,8 +83,9 @@ jobs:
                   bracketPairs,installationRecords,collisions,collisionCount:collisions.length,treatments
                 };
               });
-              return {version:'V37',runtime:'Actual V37 HTML and JavaScript executed in Chromium',comparisonMethod:'Full V37 coordinate-descent optimizer per target; all geometry dimensions except rearHalfSpan locked to V37 baseline; actual V37 collision evaluation, acoustic treatments, and buildLiveInstallationRecords executed per scenario.',settings:{roomW:228,roomD:209,ceilH:91,bhDrop:11.5,bhSpan:72,mlpZ:126,earY:39,expertProfile:'mlp70',sideTargetDeg:93,atmosMountOpt:2,bedMountMode:'wall',subCount:1},scenarios,browserDiagnostics:{pageErrors,consoleErrors}};
+              return {version:'V37',runtime:'Actual V37 HTML and JavaScript executed in Chromium',comparisonMethod:'Full V37 coordinate-descent optimizer per target; all geometry dimensions except rearHalfSpan locked to V37 baseline; actual V37 collision evaluation, acoustic treatments, and buildLiveInstallationRecords executed per scenario.',settings:{roomW:228,roomD:209,ceilH:91,bhDrop:11.5,bhSpan:72,mlpZ:126,earY:39,expertProfile:'mlp70',sideTargetDeg:93,atmosMountOpt:2,bedMountMode:'wall',subCount:1},scenarios};
             });
+            captured.browserDiagnostics = {pageErrors,consoleErrors};
             fs.writeFileSync('artifacts/v37-rear-angle-comparison.json',JSON.stringify(captured,null,2));
             await page.screenshot({path:'artifacts/v37-rear-angle-comparison.png',fullPage:true});
             console.log(JSON.stringify({settings:captured.settings,scenarios:captured.scenarios.map(s=>({target:s.targetRearAzimuthDeg,geometry:s.geometry,rear:s.rearSurrounds,sideToRearGap:s.sideToRearAngularGapDeg,bracketPairs:s.bracketPairs,collisionCount:s.collisionCount,collisions:s.collisions})),browserDiagnostics:captured.browserDiagnostics},null,2));
