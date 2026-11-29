@@ -5445,12 +5445,12 @@ function printConstructionBlueprint(){if(!constructionBlueprintSVG)renderConstru
                 const byId=Object.fromEntries(layout.channels.map(c=>[c.id,c]));
                 // Side-surround front-wall set-out runs through the physical speaker center height.
                 ['SL','SR'].forEach(id=>{
-                    const c=byId[id]; if(c) parts.push(line({x:c.x,y:c.y,z:0},{x:c.x,y:c.y,z:c.z},id+' • FRONT WALL → SPEAKER CENTER  '+engineeringFmtInches(c.z),'dim-line',-12));
+                    const c=byId[id]; if(c) parts.push(line({x:c.x,y:c.y,z:0},{x:c.x,y:c.y,z:c.z},id+' • FRONT WALL → CABINET CENTER  '+engineeringFmtInches(c.z),'dim-line',-12));
                 });
                 // Front L/R acoustic-center spacing is shown through the speaker mid-height.
                 if(byId.FL&&byId.FR){
                     const p=byId.FL,q=byId.FR,yy=(p.y+q.y)/2,zz=(p.z+q.z)/2;
-                    parts.push(line({x:p.x,y:yy,z:zz},{x:q.x,y:yy,z:zz},'FRONT LEFT ↔ RIGHT SPEAKER CENTER SPAN  '+engineeringFmtInches(Math.abs(q.x-p.x)),'dim-line',-12));
+                    parts.push(line({x:p.x,y:yy,z:zz},{x:q.x,y:yy,z:zz},'FRONT LEFT ↔ RIGHT CABINET CENTER SPAN  '+engineeringFmtInches(Math.abs(q.x-p.x)),'dim-line',-12));
                 }
                 // Rear-surround spacing is measured between the actual live bracket centers.
                 const install=buildLiveInstallationRecords(layout,arch);
@@ -5475,10 +5475,10 @@ function printConstructionBlueprint(){if(!constructionBlueprintSVG)renderConstru
                 });
                 // Tweeter/acoustic-center height above finished floor for all bed speakers.
                 ['FL','C','FR','SL','SR','SBL','SBR'].forEach(id=>{
-                    const c=byId[id]; if(c) parts.push(verticalCallout({x:c.x,y:c.y,z:c.z},id+' CENTER → FLOOR  '+engineeringFmtInches(c.y),id==='C'||id==='FR'?48:-42,c.y));
+                    const c=byId[id]; if(c) parts.push(verticalCallout({x:c.x,y:c.y,z:c.z},id+' CABINET CENTER → FLOOR  '+engineeringFmtInches(c.y),id==='C'||id==='FR'?48:-42,c.y));
                 });
                 // All four overhead acoustic centers also receive a full-height floor-datum witness.
-                ['TFL','TFR','TRL','TRR'].forEach((id,index)=>{const c=byId[id];if(c)parts.push(verticalCallout({x:c.x,y:c.y,z:c.z},id+' CENTER → FLOOR  '+engineeringFmtInches(c.y),index%2?48:-48,c.y));});
+                ['TFL','TFR','TRL','TRR'].forEach((id,index)=>{const c=byId[id];if(c)parts.push(verticalCallout({x:c.x,y:c.y,z:c.z},id+' CABINET CENTER → FLOOR  '+engineeringFmtInches(c.y),index%2?48:-48,c.y));});
             } catch(e) { console.warn('Blueprint speaker dimensions',e); }
 
             // Edge-to-edge clear gaps between consecutive acoustic panels / bass traps on each wall.
