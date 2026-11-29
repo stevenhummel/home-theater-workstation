@@ -4745,12 +4745,19 @@ function buildLiveInstallationRecords(layout, arch) {
   } else if(ch.group==='Atmos'){
    holeInfo='MI-SB03 upper plate envelope is shown as 3.1 × 1.6 in; manual does not verify upper-plate hole-center spacing. Transfer actual upper-plate holes. Do not use 3.2 / 3.9 in lower speaker-side footprint callouts as ceiling-hole spacing. Verify backing and fastener suitability.';
   } else if(ch.id==='C') holeInfo='No wall/ceiling holes. Verify console support capacity and anti-tip restraint.';
+  const holePatternVerified = ch.id==='C' || ch.group==='Sub' ? false : false;
+  const datumHold = ch.group==='Atmos'
+    ? (state.atmosMountOpt===2 ? 'MI-SB03 upper-plate hole centers and backing/fasteners require physical-template verification' : 'Ceiling plate hole pattern / hardware SKU requires physical-template verification')
+    : (['SL','SR'].includes(ch.id) ? 'ML411B wall-plate hole pattern and pivot-to-top-VESA-hole offset require physical-template verification'
+      : (['FL','FR','SBL','SBR'].includes(ch.id) ? 'WALI SWM201 fixing-slot locations require transfer from physical wall-plate template' : 'Support datum / restraint requires site verification'));
   return {
    id:ch.id,name:ch.name,model:ch.model,group:ch.group,
    targetAcoustic:target,targetToInstalledDelta:targetDelta,
    acoustic:{x:ch.x,y:ch.y,z:ch.z},
    flangeClearance,mountRouteValid:route?route.valid:null,
    bracket:mount,plane,hardware,mountStatus,
+   physicalHolePatternVerified:holePatternVerified,
+   constructionHold:datumHold,
    delta:mount?{x:dx,y:dy,z:dz}:null,
    wallLabel,wallClearance,holeInfo,
    aim:{az:aimAz,elev:aimEl,target:aim},
