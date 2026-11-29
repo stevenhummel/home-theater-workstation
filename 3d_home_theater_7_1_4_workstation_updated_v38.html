@@ -2050,29 +2050,14 @@
             }
 
             function solveNonOverlappingPanelZ(preferredZ, wallX, placedPanels, fixedObstructions, minLimitZ, maxLimitZ) {
-                // Only 24" × 48" × 4" acoustic panels are permitted in this model.
-                const standardFit = solveForPanelWidth(
-                    preferredZ, pw, wallX, placedPanels, fixedObstructions, minLimitZ, maxLimitZ
-                );
-                if (standardFit) {
-                    return {
-                        ...standardFit, w: pw, h: ph, d: pd,
-                        variant: 'standard',
-                        type: 'GIK Palomar 4" — Standard',
-                        reason: ''
-                    };
-                }
-                // Do not substitute a narrower panel; report the full-size panel unplaced.
-                const halfP = pw / 2;
-                const safeMinCenter = minLimitZ + halfP;
-                const safeMaxCenter = maxLimitZ - halfP;
-                const fallbackZ = clampValue(preferredZ, safeMinCenter, safeMaxCenter);
-                return {
-                    z: fallbackZ, valid: false, render: false,
-                    w: pw, h: ph, d: pd, variant: 'standard',
-                    type: 'GIK Palomar 4" — Standard',
-                    reason: 'No collision-free wall bay for a 24" × 48" panel; panel mesh suppressed rather than substituting a smaller panel'
-                };
+                // Prefer standard 24 × 48 × 4 in panels; use the user-approved slim replacement only when required.
+                const standardFit = solveForPanelWidth(preferredZ,pw,wallX,placedPanels,fixedObstructions,minLimitZ,maxLimitZ);
+                if (standardFit) return {...standardFit,w:pw,h:ph,d:pd,variant:'standard',type:'GIK Palomar 4" — Standard',reason:''};
+                const slimW=11.8,slimH=45.5;
+                const slimFit=solveForPanelWidth(preferredZ,slimW,wallX,placedPanels,fixedObstructions,minLimitZ,maxLimitZ);
+                if (slimFit) return {...slimFit,w:slimW,h:slimH,d:pd,variant:'slim',type:'Slim replacement — 11.8" × 45.5" × 4"',reason:'Standard panel did not fit; slim replacement selected in constrained bay'};
+                const halfP=slimW/2,safeMinCenter=minLimitZ+halfP,safeMaxCenter=maxLimitZ-halfP;
+                return {z:clampValue(preferredZ,safeMinCenter,safeMaxCenter),valid:false,render:false,w:slimW,h:slimH,d:pd,variant:'slim',type:'Slim replacement — 11.8" × 45.5" × 4"',reason:'Neither standard nor slim panel has a collision-free wall bay; panel suppressed'};
             }
 
             function solveReflectionPanelZ(preferredZ, wallX, placedPanels, fixedObstructions, minLimitZ, maxLimitZ) {
@@ -2337,14 +2322,9 @@
             // retain their own separate 12" × 48" geometry.
             const panels = [...placedLeft, ...placedRight].map(p => {
                 if (!p.id.startsWith('PNL-')) return p;
-                return {
-                    ...p,
-                    w: ARCH.panelW,
-                    h: ARCH.panelH,
-                    d: ARCH.panelD,
-                    variant: 'standard',
-                    type: 'GIK Palomar 4" — Standard'
-                };
+                return p.variant === 'slim'
+                    ? {...p,w:11.8,h:45.5,d:4.0,type:'Slim replacement — 11.8" × 45.5" × 4"'}
+                    : {...p,w:ARCH.panelW,h:ARCH.panelH,d:ARCH.panelD,variant:'standard',type:'GIK Palomar 4" — Standard'};
             });
             return { panels, arch, sl, sr, reflZ, panelCenterY, bassTrapBottomY };
         }
