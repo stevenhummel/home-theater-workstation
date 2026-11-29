@@ -5482,7 +5482,18 @@ function printConstructionBlueprint(){if(!constructionBlueprintSVG)renderConstru
             renderStandardButtons();
             updateAll();
         };
-    </script>
+    
+// Narrow read-only browser test surface for V38.1 automated validation.
+window.__v38Debug = {
+ getState:()=>state,
+ setExpertProfile:key=>setExpertPriorityProfile(key),
+ computeMethodologyLayout:key=>computeMethodologyLayout(key),
+ computeAcousticTreatments:layout=>computeAcousticTreatments(layout),
+ evaluateAllCollisions:(layout,treatments)=>evaluateAllCollisions(layout,treatments),
+ buildLiveInstallationRecords:(layout,arch)=>buildLiveInstallationRecords(layout,arch),
+ computeArchitecturalObstructions:()=>computeArchitecturalObstructions()
+};
+</script>
 
 <script>
 /* V8 ENGINEERING EXTENSION — additive layer; V7 solver and coordinates remain intact. */
