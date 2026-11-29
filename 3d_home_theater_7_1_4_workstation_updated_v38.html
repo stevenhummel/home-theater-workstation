@@ -5648,6 +5648,14 @@ window.addEventListener('load',()=>{updateV10SystemUI();v8LoadSnapshots();v8RunA
    <label class="block text-xs text-slate-300">Optimizer directivity penalty weight (0 = geometry only)<input id="v38PolarWeight" type="number" min="0" max="10" step=".1" value="0" class="mt-1 w-full rounded bg-slate-900 border border-slate-700 p-2 text-white"></label>
    <div id="v38PolarStatus" class="text-xs text-amber-300">No polar datasets imported. Optimizer remains geometry-only.</div>
    <div id="v38PolarTable" class="overflow-x-auto text-xs"></div>
+   <div class="rounded bg-slate-900/70 p-2 text-[11px] space-y-1">
+    <div class="font-semibold text-slate-200">Verified measurement-source inventory</div>
+    <div><a class="text-cyan-300 underline" href="https://www.ascendacoustics.com/collections/signature-series-centers/products/htm-200se2-center-speaker" target="_blank" rel="noopener">Ascend HTM-200SE2 manufacturer measurements</a> — Klippel NFS, CTA-2034, 360° scans; manufacturer states ±50° horizontal and vertical dispersion. Published chart orientation is horizontal. <span class="text-amber-300">Import actual polar curves before enabling the optimizer penalty.</span></div>
+    <div><a class="text-cyan-300 underline" href="https://www.spinorama.org/speakers/Ascend%20Acoustics%20HTM-200SE2/Ascend%20Acoustics/index_vendor.html" target="_blank" rel="noopener">Spinorama HTM-200SE2 data index</a> — 36 horizontal and 36 vertical measurements.</div>
+    <div><a class="text-cyan-300 underline" href="https://www.spinorama.org/speakers/Monoprice%20Monolith%20THX-365T/ErinsAudioCorner/index_eac.html" target="_blank" rel="noopener">Monolith THX-365T / Erin's Audio Corner</a> — high-quality Klippel NFS / CTA-2034 measurement set.</div>
+    <div><a class="text-cyan-300 underline" href="https://www.avnirvana.com/threads/high-performance-monolith-5-x-4-atmos-enabled-surround-system-thx-365t-thx-265b-thx-365c-speakers-full-review.7543/" target="_blank" rel="noopener">Monolith THX-265B / AV NIRVANA review</a> — published frequency-response and in-room REW measurements, but not a complete Spinorama polar dataset.</div>
+    <div class="text-amber-300">No THX-265B full horizontal/vertical polar dataset has been verified for this project. Do not substitute THX-365T or 365C data.</div>
+   </div>
   </section>
   <section class="rounded-xl border border-slate-800 bg-[#0d1118] p-3 space-y-2">
    <h3 class="font-bold text-white">3. RP22-informed performance evidence register</h3>
