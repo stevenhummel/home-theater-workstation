@@ -155,7 +155,8 @@ jobs:
               const targets={FL:28.5,FR:28.5,SL:93,SR:93,SBL:145,SBR:145};
               let total=0,weight=0;
               for(const r of rows)for(const seat of seats){const dx=r.acoustic.x-seat.x,dz=capture.settings.mlpZ-r.acoustic.z;const az=Math.atan2(Math.abs(dx),dz)*180/Math.PI;total+=seat.w*Math.pow(az-targets[r.id],2);weight+=seat.w;}
-              return total/weight;
+              const opt=capture.hybridBedProfiles[profile].optimization,g=opt.geometry,b=opt.baselineGeometry;const movement=['mainHalfSpan','sideZ','rearHalfSpan'].reduce((sum,k)=>sum+Math.pow(g[k]-b[k],2),0);
+              return total/weight+movement*0.018;
             };
             capture.expertBedComparison={
               score80LayoutUnder801010:scoreBed('mlp80',0.8,0.1),
