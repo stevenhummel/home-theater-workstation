@@ -1182,6 +1182,21 @@
                 return true;
             };
 
+            // For the soffit-mounted option, every hardware component must remain
+            // inside the bulkhead's plan footprint. Check the swept radius of each
+            // tube/hinge/adapter segment, not merely its centerline or collisions
+            // with the bulkhead's solid volume.
+            const segmentWithinBulkheadFootprint = (a, b, r) => {
+                const n = sampleCount(a, b, r);
+                for (let i = 0; i <= n; i++) {
+                    const point = a.clone().lerp(b, i / n);
+                    if (Math.abs(point.x) + r > arch.halfW + 0.001 ||
+                        point.z - r < arch.bhStart - 0.001 ||
+                        point.z + r > arch.bhEnd + 0.001) return false;
+                }
+                return true;
+            };
+
             let segments = [];
             let flange = null;
             let valid = true;
@@ -1202,8 +1217,12 @@
                         [escape, poleEnd, isSoffit ? 0.55 : 0.68]
                     ];
                     const clear = testSegments.every(([a, b, r]) =>
-                        segmentClearsCabinet(a, b, r) && segmentClearsBulkhead(a, b, r)
+                        segmentClearsCabinet(a, b, r) &&
+                        segmentClearsBulkhead(a, b, r) &&
+                        (!isSoffit || segmentWithinBulkheadFootprint(a, b, r))
                     );
+                    // The complete 5.5" × 5.5" flange must also remain within
+                    // the underside footprint; no part may overhang an edge.
                     const flangeFits = !isSoffit || (
                         Math.abs(escape.x) + 2.75 <= arch.halfW + 0.001 &&
                         escape.z - 2.75 >= arch.bhStart - 0.001 &&
