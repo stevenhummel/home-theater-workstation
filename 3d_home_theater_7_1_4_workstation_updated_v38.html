@@ -5373,11 +5373,12 @@ function printConstructionBlueprint(){if(!constructionBlueprintSVG)renderConstru
                 const v = new THREE.Vector3(p.x, p.y, p.z + frontShift).project(camera);
                 return {x:(v.x * .5 + .5) * width, y:(-v.y * .5 + .5) * height, visible:v.z > -1 && v.z < 1};
             };
-            const line = (a,b,label,cls='dim-line',dy=-8) => {
+            const line = (a,b,label,cls='dim-line',dy=-8,dataId=null) => {
                 const p1=project(a),p2=project(b);
                 if (!p1.visible || !p2.visible) return '';
                 const mx=(p1.x+p2.x)/2, my=(p1.y+p2.y)/2+dy;
-                return '<line class="'+cls+'" x1="'+p1.x.toFixed(1)+'" y1="'+p1.y.toFixed(1)+'" x2="'+p2.x.toFixed(1)+'" y2="'+p2.y.toFixed(1)+'"/><text class="dim-label" x="'+mx.toFixed(1)+'" y="'+my.toFixed(1)+'">'+label+'</text>';
+                const dataAttr=dataId?' data-dimension-id="'+dataId+'" data-x1="'+a.x+'" data-y1="'+a.y+'" data-z1="'+a.z+'" data-x2="'+b.x+'" data-y2="'+b.y+'" data-z2="'+b.z+'"':'';
+                return '<line class="'+cls+'"'+dataAttr+' x1="'+p1.x.toFixed(1)+'" y1="'+p1.y.toFixed(1)+'" x2="'+p2.x.toFixed(1)+'" y2="'+p2.y.toFixed(1)+'"/><text class="dim-label"'+(dataId?' data-dimension-label="'+dataId+'"':'')+' x="'+mx.toFixed(1)+'" y="'+my.toFixed(1)+'">'+label+'</text>';
             };
             // In top-down view, true Y-height collapses in projection. Draw a scaled
             // plan-view height witness from the actual object point down to the floor
@@ -5441,14 +5442,14 @@ function printConstructionBlueprint(){if(!constructionBlueprintSVG)renderConstru
                 // both front/rear column spans. All four use live acoustic-center
                 // coordinates and the same full 3D Euclidean distance calculation.
                 [
-                    ['TFL','TFR','TOP FRONT ATMOS L ↔ R C-C'],
-                    ['TRL','TRR','TOP REAR ATMOS L ↔ R C-C'],
-                    ['TFL','TRL','LEFT ATMOS FRONT ↔ REAR C-C'],
-                    ['TFR','TRR','RIGHT ATMOS FRONT ↔ REAR C-C']
-                ].forEach(([a,b,label])=>{
+                    ['TFL','TFR','TOP FRONT ATMOS L ↔ R C-C','atm-TFL-TFR'],
+                    ['TRL','TRR','TOP REAR ATMOS L ↔ R C-C','atm-TRL-TRR'],
+                    ['TFL','TRL','LEFT ATMOS FRONT ↔ REAR C-C','atm-TFL-TRL'],
+                    ['TFR','TRR','RIGHT ATMOS FRONT ↔ REAR C-C','atm-TFR-TRR']
+                ].forEach(([a,b,label,dimensionId])=>{
                     if(byId[a]&&byId[b]) {
                         const p=byId[a],q=byId[b],dist=Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z);
-                        parts.push(line({x:p.x,y:p.y,z:p.z},{x:q.x,y:q.y,z:q.z},label+'  '+engineeringFmtInches(dist),'dim-line',-12));
+                        parts.push(line({x:p.x,y:p.y,z:p.z},{x:q.x,y:q.y,z:q.z},label+'  '+engineeringFmtInches(dist),'dim-line',-12,dimensionId));
                     }
                 });
                 // Tweeter/acoustic-center height above finished floor for all bed speakers.
