@@ -1249,7 +1249,7 @@
                         Math.abs(escape.x) + 2.75 <= arch.halfW - 0.95 &&
                         (ch.isFrontAtmos ? escape.z + 2.75 <= arch.bhStart - 0.95 : escape.z - 2.75 >= arch.bhEnd + 0.95)
                     );
-                    if (clear && (state.atmosMountOpt !== 2 || (flangeFits && horizontalAdapterWithinBulkhead())) && option1FlangeClear) {
+                    if (clear && (state.atmosMountOpt !== 2 || flangeFits) && option1FlangeClear) {
                         segments = testSegments;
                         break;
                     }
@@ -1378,8 +1378,7 @@
                    !!flange &&
                    Math.abs(flange.position.x) + flange.width / 2 <= arch.halfW + 0.001 &&
                    flange.position.z - flange.depth / 2 >= arch.bhStart - 0.001 &&
-                   flange.position.z + flange.depth / 2 <= arch.bhEnd + 0.001 &&
-                   horizontalAdapterWithinBulkhead())
+                   flange.position.z + flange.depth / 2 <= arch.bhEnd + 0.001)
                 : null;
             if (state.atmosMountOpt === 2 && valid && !footprintValid) {
                 valid = false;
