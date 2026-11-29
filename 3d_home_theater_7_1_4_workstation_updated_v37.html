@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Home Theater 7.1.4 / 7.2.4 Acoustic Engineering Workstation — V29</title>
+    <title>3D Home Theater 7.1.4 Acoustic Engineering Workstation — V38</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -1000,8 +1000,8 @@
             gurus: {
                 id: 'gurus',
                 shortTitle: '4. Home Theater Gurus',
-                fullTitle: '4. Home Theater Gurus (HTG Sound Bubble)',
-                desc: '7.1.4 adaptation of the HTG sound-bubble approach: evaluate the complete seven-channel bed layer, with side surrounds alongside the listening area and dedicated rear surrounds behind it, plus four overhead channels. General surround advice is not treated as a 5.1.4 placement rule.'
+                fullTitle: '4. Home Theater Gurus (HTG Sound Bubble + 0.7× Atmos Square Grid)',
+                desc: '7.1.4 adaptation: preserve the HTG sound-bubble bed-layer approach and place each Top Front/Top Rear speaker at 0.70× the seated-reclined-ear-to-speaker-plane height both forward/back from the MLP and laterally from the room centerline. This is an axis-wise square-grid rule; the diagonal radial offset is larger than 0.70×A.'
             },
             advice: {
                 id: 'advice',
@@ -1012,8 +1012,8 @@
             tah: {
                 id: 'tah',
                 shortTitle: '6. Theater At Home',
-                fullTitle: '6. Theater At Home (TAH 0.7× Square Grid)',
-                desc: '7.1.4 adaptation of the Theater At Home geometric method: apply its room-relative bed-layer and overhead-grid construction to all seven bed channels, preserving separate side-surround and rear-surround positions, plus four overhead channels. The multiplier is treated as a geometric heuristic, not a 5.1.4 placement standard.'
+                fullTitle: '6. Theater At Home (55° / 0.7× Atmos Square Grid)',
+                desc: '7.1.4 adaptation: apply the 0.70×A recommended 55° placement offset independently on both axes—forward/back from the MLP and left/right from the room centerline—to form a square four-speaker overhead grid. A is seated-reclined-ear height to the speaker plane. The diagonal radial angle is reported separately; it is not mislabeled as 55°.'
             },
             cedia: {
                 id: 'cedia',
@@ -1393,11 +1393,15 @@
                     mainHalfSpan = Math.min(halfW - 18, mlpZ * Math.tan(THREE.MathUtils.degToRad(30)));
                     sideZ = mlpZ + 16;
                     rearHalfSpan = Math.max(ARCH.rearDoorW / 2 + 18, (state.roomD - mlpZ) * 0.58);
-                    atmosHalfX = refVerticalH * Math.tan(THREE.MathUtils.degToRad(32));
-                    targetElevDeg = 50.0;
-                    tfZ = mlpZ - refVerticalH * Math.tan(THREE.MathUtils.degToRad(40));
-                    trZ = mlpZ + refVerticalH * Math.tan(THREE.MathUtils.degToRad(40));
-                    standardNote = 'Home Theater Gurus 7.1.4 adaptation: sound-bubble and overhead principles evaluated across seven bed channels, with side surrounds lateral to the listening area and dedicated rear surrounds behind it.';
+                    // HTG Atmos target supplied by the user: X = 0.70 × A for the
+                    // forward/rear axis AND independently for the lateral axis.
+                    // A is the seated-reclined-ear to speaker-plane vertical distance.
+                    const gurusGridOffset = refVerticalH * 0.70;
+                    atmosHalfX = gurusGridOffset;
+                    targetElevDeg = 55.0; // 55° is the single-axis reference, not the square-grid diagonal angle.
+                    tfZ = mlpZ - gurusGridOffset;
+                    trZ = mlpZ + gurusGridOffset;
+                    standardNote = 'Home Theater Gurus 7.1.4 adaptation: sound-bubble bed layer plus the supplied 55° / 0.70×A Atmos square-grid rule. Each overhead speaker is offset 0.70×A forward or rearward from the MLP and 0.70×A laterally from centerline. A = seated-reclined-ear to speaker-plane height. The diagonal radial offset is √2 × 0.70A, so the resulting diagonal elevation is lower than 55°; actual per-seat angles and constraints are calculated separately.';
                     break;
                 case 'advice': {
                     // Audio Advice saved-room baseline transcribed from the user's Nov. 20, 2026 report:
@@ -1428,12 +1432,15 @@
                     mainHalfSpan = Math.min(halfW - 18, mlpZ * 0.58);
                     sideZ = mlpZ;
                     rearHalfSpan = Math.max(ARCH.rearDoorW / 2 + 16, (state.roomD - mlpZ) * 0.58);
-                    const gridOffset = refVerticalH * 0.70;
-                    atmosHalfX = gridOffset;
-                    tfZ = mlpZ - gridOffset;
-                    trZ = mlpZ + gridOffset;
-                    targetElevDeg = 55.0;
-                    standardNote = 'Theater At Home 7.1.4 geometric adaptation: 0.70× overhead grid and 0.58× bed-layer multiplier applied while preserving distinct side- and rear-surround pairs. Heuristic geometry, not a 5.1.4 placement prescription.';
+                    // Theater at Home target from the supplied diagram: X = 0.70 × A
+                    // for the forward/rear offset and independently for the lateral offset.
+                    // This constructs a square grid around the MLP, not a 55° diagonal ray.
+                    const tahGridOffset = refVerticalH * 0.70;
+                    atmosHalfX = tahGridOffset;
+                    tfZ = mlpZ - tahGridOffset;
+                    trZ = mlpZ + tahGridOffset;
+                    targetElevDeg = 55.0; // 55° single-axis reference; actual diagonal is calculated from both offsets.
+                    standardNote = 'Theater At Home 7.1.4 adaptation: 0.70×A recommended 55° offset applied independently on both axes: Top Front/Top Rear are 0.70×A forward/rearward from the MLP and 0.70×A left/right from centerline. A = seated-reclined-ear to speaker-plane height. The square-grid diagonal is √2 × 0.70A; therefore its diagonal elevation is not 55°. The bed layer retains the separate 0.58× room-relative heuristic.';
                     break;
                 case 'cedia': {
                     // RP22's unified layout method is listening-area and room driven,
