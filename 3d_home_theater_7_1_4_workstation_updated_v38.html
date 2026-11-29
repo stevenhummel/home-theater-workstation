@@ -2059,7 +2059,7 @@
                     return {
                         wall: item.wall,
                         x: (unfoldedX - item.offset) / item.sign,
-                        y: speaker.y + (reflectionMLP.y - speaker.y) * t,
+                        y: (Number.isFinite(speaker.tweeterY)?speaker.tweeterY:speaker.y) + (reflectionMLP.y - (Number.isFinite(speaker.tweeterY)?speaker.tweeterY:speaker.y)) * t,
                         z: speaker.z + (reflectionMLP.z - speaker.z) * t
                     };
                 });
@@ -2073,7 +2073,7 @@
                 const tWall = (-halfW - speaker.x) / (virtualX - speaker.x);
                 const tFace = (doorFrontX - speaker.x) / (-halfW - speaker.x);
                 if (!Number.isFinite(tWall) || !Number.isFinite(tFace) || tWall < 0 || tWall > 1 || tFace < 0 || tFace > 1) return null;
-                return { y: speaker.y + (reflectionMLP.y - speaker.y) * tWall * tFace,
+                return { y: (Number.isFinite(speaker.tweeterY)?speaker.tweeterY:speaker.y) + (reflectionMLP.y - (Number.isFinite(speaker.tweeterY)?speaker.tweeterY:speaker.y)) * tWall * tFace,
                     z: speaker.z + (reflectionMLP.z - speaker.z) * tWall * tFace, order: 1, weight: 10 };
             }).filter(Boolean);
             [
@@ -3393,11 +3393,11 @@
                             const physicalX=(unfoldedX-item.offset)/item.sign;
                             hits.push({
                                 x:physicalX,
-                                y:speaker.y+(virtualMlp.y-speaker.y)*t,
+                                y:(Number.isFinite(speaker.tweeterY)?speaker.tweeterY:speaker.y)+(virtualMlp.y-(Number.isFinite(speaker.tweeterY)?speaker.tweeterY:speaker.y))*t,
                                 z:speaker.z+(virtualMlp.z-speaker.z)*t
                             });
                         }
-                        return [{x:speaker.x,y:speaker.y,z:speaker.z},...hits,mlp];
+                        return [{x:speaker.x,y:(Number.isFinite(speaker.tweeterY)?speaker.tweeterY:speaker.y),z:speaker.z},...hits,mlp];
                     };
                     const panelIntersection = (segmentStart, wallHit, wall) => {
                         const candidates = [];
