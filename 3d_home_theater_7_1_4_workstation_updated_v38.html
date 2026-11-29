@@ -4304,8 +4304,8 @@
                 : cur.desc;
             const priorityPanel = document.getElementById('expertPriorityPanel');
             const fsPriorityPanel = document.getElementById('fsExpertPriorityPanel');
-            if (priorityPanel) priorityPanel.classList.toggle('hidden', state.standard !== 'expert');
-            if (fsPriorityPanel) fsPriorityPanel.classList.toggle('hidden', state.standard !== 'expert');
+            if (priorityPanel) priorityPanel.classList.toggle('hidden', !['expert','hybrid'].includes(state.standard));
+            if (fsPriorityPanel) fsPriorityPanel.classList.toggle('hidden', !['expert','hybrid'].includes(state.standard));
             const prioritySelect = document.getElementById('expertPriorityProfile');
             const fsPrioritySelect = document.getElementById('fsExpertPriorityProfile');
             if (prioritySelect) prioritySelect.value = state.expertProfile || 'mlp80';
