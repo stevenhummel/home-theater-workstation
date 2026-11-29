@@ -5437,8 +5437,15 @@ function printConstructionBlueprint(){if(!constructionBlueprintSVG)renderConstru
                     const p=mounts.SBL,q=mounts.SBR,yy=(p.y+q.y)/2,zz=(p.z+q.z)/2;
                     parts.push(line({x:p.x,y:yy,z:zz},{x:q.x,y:yy,z:zz},'REAR SURROUND MOUNT CENTER SPAN  '+engineeringFmtInches(Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)),'dim-line',-12));
                 }
-                // Pair spacing for both overhead rows.
-                [['TFL','TFR','TOP FRONT ATMOS C-C'],['TRL','TRR','TOP REAR ATMOS C-C']].forEach(([a,b,label])=>{
+                // Atmos center-to-center dimensions: both left/right row spans AND
+                // both front/rear column spans. All four use live acoustic-center
+                // coordinates and the same full 3D Euclidean distance calculation.
+                [
+                    ['TFL','TFR','TOP FRONT ATMOS L ↔ R C-C'],
+                    ['TRL','TRR','TOP REAR ATMOS L ↔ R C-C'],
+                    ['TFL','TRL','LEFT ATMOS FRONT ↔ REAR C-C'],
+                    ['TFR','TRR','RIGHT ATMOS FRONT ↔ REAR C-C']
+                ].forEach(([a,b,label])=>{
                     if(byId[a]&&byId[b]) {
                         const p=byId[a],q=byId[b],dist=Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z);
                         parts.push(line({x:p.x,y:p.y,z:p.z},{x:q.x,y:q.y,z:q.z},label+'  '+engineeringFmtInches(dist),'dim-line',-12));
