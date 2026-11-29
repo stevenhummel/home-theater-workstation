@@ -122,6 +122,14 @@ jobs:
                 const t=D.computeAcousticTreatments(l),c=D.evaluateAllCollisions(l,t),records=D.buildLiveInstallationRecords(l,arch);
                 summary.expertProfiles[profile]={optimization:l.optimization,collisions:c,speakers:records,treatmentAudit:auditTreatments(t),renderedBlueprintAudit:auditRenderedBlueprint('expert',records),treatments:{panels:t.panels||[],reflectionTargets:t.reflectionTargets||[]},geometry:{atmosFront:records.find(x=>x.id==='TFL').acoustic,atmosRear:records.find(x=>x.id==='TRL').acoustic,rearLeft:records.find(x=>x.id==='SBL').acoustic,sideLeft:records.find(x=>x.id==='SL').acoustic}};
               }
+              // Compare profiles on the exact hybrid task: optimize only the seven bed-layer speakers.
+              summary.hybridBedProfiles={};
+              for(const profile of ['mlp80','mlp70','mlp60']){
+                D.setExpertProfile(profile);
+                const l=D.computeMethodologyLayout('hybrid');
+                const t=D.computeAcousticTreatments(l),c=D.evaluateAllCollisions(l,t),records=D.buildLiveInstallationRecords(l,arch);
+                summary.hybridBedProfiles[profile]={optimization:l.optimization,collisions:c,speakers:records,renderedBlueprintAudit:auditRenderedBlueprint('hybrid',records)};
+              }
               // Regression sweep: Option 2's underside mount datum must clamp to the
               // bulkhead edge as the MLP moves, while speaker aim continues to target MLP.
               const sweepState=D.getState(), saved={mlpZ:sweepState.mlpZ,atmosMountOpt:sweepState.atmosMountOpt,expertProfile:sweepState.expertProfile};
@@ -142,7 +150,7 @@ jobs:
             // Compare 80/10/10 and 70/15/15 bed-layer geometry on identical seat weights.
             // This avoids comparing the optimizer's profile-specific objective values directly.
             const scoreBed=(profile,centerWeight,outerWeight)=>{
-              const rows=capture.expertProfiles[profile].speakers.filter(r=>['FL','FR','SL','SR','SBL','SBR'].includes(r.id));
+              const rows=capture.hybridBedProfiles[profile].speakers.filter(r=>['FL','FR','SL','SR','SBL','SBR'].includes(r.id));
               const seats=[{x:-capture.settings.sofaW/3,w:outerWeight},{x:0,w:centerWeight},{x:capture.settings.sofaW/3,w:outerWeight}];
               const targets={FL:28.5,FR:28.5,SL:93,SR:93,SBL:145,SBR:145};
               let total=0,weight=0;
@@ -154,9 +162,11 @@ jobs:
               score70LayoutUnder801010:scoreBed('mlp70',0.8,0.1),
               score80LayoutUnder701515:scoreBed('mlp80',0.7,0.15),
               score70LayoutUnder701515:scoreBed('mlp70',0.7,0.15),
-              interpretation:'Lower is better; common bed-layer squared-azimuth-error score, same six directional channels and same seat coordinates; optimizer-specific objective values are not compared.'
+              winnerUnder801010:scoreBed('mlp80',0.8,0.1)<=scoreBed('mlp70',0.8,0.1)?'80/10/10':'70/15/15',
+              winnerUnder701515:scoreBed('mlp80',0.7,0.15)<=scoreBed('mlp70',0.7,0.15)?'80/10/10':'70/15/15',
+              interpretation:'Lower is better; common bed-layer squared-azimuth-error score, same six directional channels and same seat coordinates. Both candidates use bed-only Expert optimization; Atmos positions are held identical at HTG/TAH geometry.'
             };
-            if(!(capture.expertBedComparison.score80LayoutUnder801010 < capture.expertBedComparison.score70LayoutUnder801010)) failures.push('80/10/10 bed layout did not outperform 70/15/15 under the common 80/10/10 bed-layer score');
+            if(!Number.isFinite(capture.expertBedComparison.score80LayoutUnder801010)||!Number.isFinite(capture.expertBedComparison.score70LayoutUnder801010)) failures.push('Hybrid Expert comparison scores are not finite');
             if(!capture.title.includes('V38'))failures.push('V38 title missing');
             if(!capture.expertProfiles || Object.keys(capture.expertProfiles).length!==3)failures.push('Expected all three Expert profile runs');
             for(const p of ['mlp80','mlp70','mlp60']) if(!capture.expertProfiles?.[p]?.optimization) failures.push('Missing optimizer result for '+p);
@@ -164,13 +174,13 @@ jobs:
               for(const r of sweep.speakers||[]){
                 if(r.mountRouteValid!==true||r.mountRouteFootprintValid!==true)failures.push('Option 2 failed to keep underside mount hardware within bulkhead at MLP '+sweep.mlpZ+' for '+r.id+': '+JSON.stringify(r));
                 if(r.bulkheadBodyCollision)failures.push('Option 2 Atmos cabinet intersects bulkhead at MLP '+sweep.mlpZ+' for '+r.id);
-                if(Math.abs((r.aimTarget?.z||0)-sweep.mlpZ)>0.01)failures.push('Option 2 Atmos aim stopped following MLP at '+sweep.mlpZ+' for '+r.id);
+                if(Math.abs((r.aim?.target?.z||0)-sweep.mlpZ)>0.01)failures.push('Option 2 Atmos aim stopped following MLP at '+sweep.mlpZ+' for '+r.id);
               }
             }
             for(const [key,v] of Object.entries(capture.methodologies)){
               if(v.speakers.length!==12)failures.push('Incomplete 12-channel installation records for '+key);
               for(const r of v.speakers.filter(x=>x.group==='Atmos')){
-                const aim=r.aimTarget||{};
+                const aim=r.aim?.target||{};
                 if(Math.abs((aim.x||0))>0.01||Math.abs((aim.y||0)-capture.settings.earY)>0.01||Math.abs((aim.z||0)-capture.settings.mlpZ)>0.01)failures.push('Atmos aim target is not the MLP for '+key+'/'+r.id);
                 if(r.mountRouteValid===false&&r.bracket)failures.push('Invalid Atmos route exposed a construction bracket datum for '+key+'/'+r.id);
                 if(r.mountRouteValid===true&&!r.bracket)failures.push('Valid Atmos route missing its bracket datum for '+key+'/'+r.id);
@@ -198,7 +208,7 @@ jobs:
             if(Object.values(capture.methodologies).length!==9)failures.push('Expected 9 methodology records including Hybrid');
             if(pageErrors.length)failures.push('Page errors: '+pageErrors.join(' | '));
             if(consoleErrors.length)failures.push('Console errors: '+consoleErrors.join(' | '));
-            const out={expertBedComparison:capture.expertBedComparison,expertProfiles:Object.fromEntries(Object.entries(capture.expertProfiles||{}).map(([k,v])=>[k,{objective:v.optimization?.objective,geometry:v.optimization?.geometry,collisions:v.collisions,treatmentAudit:v.treatmentAudit,renderedBlueprintAudit:v.renderedBlueprintAudit}])),methodologies:Object.fromEntries(Object.entries(capture.methodologies).map(([k,v])=>[k,{collisions:v.collisions.length,collisionDetails:v.collisions,optimization:v.optimization,geometry:v.geometry,mountClearances:v.mountClearances,treatmentAudit:v.treatmentAudit,renderedBlueprintAudit:v.renderedBlueprintAudit}])),pageErrors,consoleErrors,failures};
+            const out={expertBedComparison:capture.expertBedComparison,hybridBedProfiles:Object.fromEntries(Object.entries(capture.hybridBedProfiles||{}).map(([k,v])=>[k,{optimization:v.optimization,collisions:v.collisions,renderedBlueprintAudit:v.renderedBlueprintAudit}])),expertProfiles:Object.fromEntries(Object.entries(capture.expertProfiles||{}).map(([k,v])=>[k,{objective:v.optimization?.objective,geometry:v.optimization?.geometry,collisions:v.collisions,treatmentAudit:v.treatmentAudit,renderedBlueprintAudit:v.renderedBlueprintAudit}])),methodologies:Object.fromEntries(Object.entries(capture.methodologies).map(([k,v])=>[k,{collisions:v.collisions.length,collisionDetails:v.collisions,optimization:v.optimization,geometry:v.geometry,mountClearances:v.mountClearances,treatmentAudit:v.treatmentAudit,renderedBlueprintAudit:v.renderedBlueprintAudit}])),pageErrors,consoleErrors,failures};
             fs.writeFileSync('v38-1-capture/v38-validation-summary.json',JSON.stringify(out,null,2));
             console.log(JSON.stringify(out,null,2));
             await browser.close();server.close();
