@@ -122,6 +122,18 @@ jobs:
                 const t=D.computeAcousticTreatments(l),c=D.evaluateAllCollisions(l,t),records=D.buildLiveInstallationRecords(l,arch);
                 summary.expertProfiles[profile]={optimization:l.optimization,collisions:c,speakers:records,treatmentAudit:auditTreatments(t),renderedBlueprintAudit:auditRenderedBlueprint('expert',records),treatments:{panels:t.panels||[],reflectionTargets:t.reflectionTargets||[]},geometry:{atmosFront:records.find(x=>x.id==='TFL').acoustic,atmosRear:records.find(x=>x.id==='TRL').acoustic,rearLeft:records.find(x=>x.id==='SBL').acoustic,sideLeft:records.find(x=>x.id==='SL').acoustic}};
               }
+              // Regression sweep: Option 2's underside mount datum must clamp to the
+              // bulkhead edge as the MLP moves, while speaker aim continues to target MLP.
+              const sweepState=D.getState(), saved={mlpZ:sweepState.mlpZ,atmosMountOpt:sweepState.atmosMountOpt,expertProfile:sweepState.expertProfile};
+              sweepState.atmosMountOpt=2;
+              summary.option2MlpSweep=[];
+              for(const mlpZ of [106,116,126,136,146]){
+                sweepState.mlpZ=mlpZ;
+                const l=D.computeMethodologyLayout('expert');
+                const rec=D.buildLiveInstallationRecords(l,arch).filter(x=>x.group==='Atmos');
+                summary.option2MlpSweep.push({mlpZ,speakers:rec.map(r=>({id:r.id,acoustic:r.acoustic,bracket:r.bracket,mountRouteValid:r.mountRouteValid,mountRouteFootprintValid:r.mountRouteFootprintValid,aimTarget:r.aimTarget,azDeg:r.azDeg,elevDeg:r.elevDeg,bulkheadBodyCollision:r.bulkheadBodyCollision}))});
+              }
+              sweepState.mlpZ=saved.mlpZ;sweepState.atmosMountOpt=saved.atmosMountOpt;sweepState.expertProfile=saved.expertProfile;
               return summary;
             });
             await page.screenshot({path:'v38-1-capture/v38-full-workstation.png',fullPage:true});
@@ -130,6 +142,13 @@ jobs:
             if(!capture.title.includes('V38'))failures.push('V38 title missing');
             if(!capture.expertProfiles || Object.keys(capture.expertProfiles).length!==3)failures.push('Expected all three Expert profile runs');
             for(const p of ['mlp80','mlp70','mlp60']) if(!capture.expertProfiles?.[p]?.optimization) failures.push('Missing optimizer result for '+p);
+            for(const sweep of capture.option2MlpSweep||[]){
+              for(const r of sweep.speakers||[]){
+                if(r.mountRouteValid!==true||r.mountRouteFootprintValid!==true)failures.push('Option 2 failed to keep underside mount hardware within bulkhead at MLP '+sweep.mlpZ+' for '+r.id+': '+JSON.stringify(r));
+                if(r.bulkheadBodyCollision)failures.push('Option 2 Atmos cabinet intersects bulkhead at MLP '+sweep.mlpZ+' for '+r.id);
+                if(Math.abs((r.aimTarget?.z||0)-sweep.mlpZ)>0.01)failures.push('Option 2 Atmos aim stopped following MLP at '+sweep.mlpZ+' for '+r.id);
+              }
+            }
             for(const [key,v] of Object.entries(capture.methodologies)){
               if(v.speakers.length!==12)failures.push('Incomplete 12-channel installation records for '+key);
               for(const r of v.speakers.filter(x=>x.group==='Atmos')){
