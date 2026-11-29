@@ -54,16 +54,20 @@ jobs:
             await page.waitForFunction(() => typeof window.updateAll === 'function' && typeof window.computeMethodologyLayout === 'function' && typeof window.THREE !== 'undefined', { timeout: 90000 });
             await page.waitForTimeout(5000);
             const captured = await page.evaluate(() => {
-              const source = computeMethodologyLayout.toString()
-                .replace('targetAz = 145;', 'targetAz = state.rearTargetAngle;')
-                .replace('            };\n            // Coordinate descent:', '            };\n            // Hold every array dimension except rearHalfSpan at its V37 baseline for a controlled target-angle comparison.\n            Object.keys(ranges).forEach(key => { if (key !== "rearHalfSpan") ranges[key] = [baseGeometry[key], baseGeometry[key]]; });\n            // Coordinate descent:');
-              if (!source.includes('targetAz = state.rearTargetAngle;') || !source.includes('Hold every array dimension')) throw new Error('Could not instrument V37 optimizer for controlled rear-target comparison.');
-              computeMethodologyLayout = eval('(' + source + ')');
               state.roomW=228; state.roomD=209; state.ceilH=91; state.bhDrop=11.5; state.bhSpan=72; state.mlpZ=126; state.earY=39;
               state.standard='expert'; state.expertProfile='mlp70'; state.atmosOrient='horizontal'; state.atmosMountOpt=2; state.bedMountMode='wall'; state.subCount=1; state.manualOverrides={};
               const ids={sliderRoomW:228,sliderRoomD:209,sliderCeilH:91,sliderMlpZ:126,sliderEarY:39,expertPriorityProfile:'mlp70'};
               Object.entries(ids).forEach(([id,value])=>{const el=document.getElementById(id);if(el)el.value=value;});
               updateAll();
+              const originalCompute = computeMethodologyLayout;
+              const referenceLayout = originalCompute('expert');
+              const lockedGeometry = {...referenceLayout.optimization.geometry};
+              state.fixedExpertGeometry = lockedGeometry;
+              const source = originalCompute.toString()
+                .replace('targetAz = 145;', 'targetAz = state.rearTargetAngle;')
+                .replace('            };\\n            // Coordinate descent:', '            };\\n            // Hold all dimensions except rearHalfSpan at the fully optimized V37 reference geometry.\\n            const fixedGeometry = state.fixedExpertGeometry || baseGeometry;\\n            Object.keys(ranges).forEach(key => { if (key !== "rearHalfSpan") ranges[key] = [fixedGeometry[key], fixedGeometry[key]]; });\\n            // Coordinate descent:');
+              if (!source.includes('targetAz = state.rearTargetAngle;') || !source.includes('fully optimized V37 reference geometry')) throw new Error('Could not instrument V37 optimizer for controlled rear-target comparison.');
+              computeMethodologyLayout = eval('(' + source + ')');
               const scenarios=[145,146,147,148,149].map(target=>{
                 state.rearTargetAngle=target; state.manualOverrides={};
                 const layout=computeMethodologyLayout('expert');
@@ -83,7 +87,7 @@ jobs:
                   bracketPairs,installationRecords,collisions,collisionCount:collisions.length,treatments
                 };
               });
-              return {version:'V37',runtime:'Actual V37 HTML and JavaScript executed in Chromium',comparisonMethod:'Full V37 coordinate-descent optimizer per target; all geometry dimensions except rearHalfSpan locked to V37 baseline; actual V37 collision evaluation, acoustic treatments, and buildLiveInstallationRecords executed per scenario.',settings:{roomW:228,roomD:209,ceilH:91,bhDrop:11.5,bhSpan:72,mlpZ:126,earY:39,expertProfile:'mlp70',sideTargetDeg:93,atmosMountOpt:2,bedMountMode:'wall',subCount:1},scenarios};
+              return {version:'V37',runtime:'Actual V37 HTML and JavaScript executed in Chromium',comparisonMethod:'Full V37 coordinate-descent optimizer per target; all geometry dimensions except rearHalfSpan locked to the fully optimized V37 70/15/15 reference solution; actual V37 collision evaluation, acoustic treatments, and buildLiveInstallationRecords executed per scenario.',settings:{roomW:228,roomD:209,ceilH:91,bhDrop:11.5,bhSpan:72,mlpZ:126,earY:39,expertProfile:'mlp70',sideTargetDeg:93,atmosMountOpt:2,bedMountMode:'wall',subCount:1,lockedReferenceGeometry:lockedGeometry},scenarios};
             });
             captured.browserDiagnostics = {pageErrors,consoleErrors};
             fs.writeFileSync('artifacts/v37-rear-angle-comparison.json',JSON.stringify(captured,null,2));
