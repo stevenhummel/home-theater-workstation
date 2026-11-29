@@ -1517,7 +1517,8 @@
                 let speakerX = x;
                 let speakerZ = desiredZ;
                 let anchorSurfaceY = state.ceilH;
-                let speakerY = state.ceilH - state.bhDrop - 4.5 - cab.h / 2;
+                const desiredY = state.ceilH - state.bhDrop - 4.5 - cab.h / 2;
+                let speakerY = desiredY;
                 let poleLen = 0;
                 let poleTopZ = desiredZ;
                 let bracketType = '';
@@ -1660,7 +1661,7 @@
                     id, name, group: 'Atmos',
                     model: 'Ascend HTM-200SE2',
                     x: speakerX, y: speakerY, z: speakerZ,
-                    desiredX: x, desiredZ,
+                    desiredX: x, desiredY, desiredZ,
                     bottomY: speakerY - finalMetrics.halfY,
                     dims: cab,
                     anchorSurfaceY, poleLen, poleTopZ,
@@ -2095,7 +2096,8 @@
                     t.z >= p.z - p.w / 2 && t.z <= p.z + p.w / 2);
                 const remainingTargets = targets.filter(t => !alreadyCovered(t));
                 const widths = [
-                    { w: pw, h: ph, d: pd, variant: 'standard', type: 'GIK Palomar 4" — Standard' }
+                    { w: pw, h: ph, d: pd, variant: 'standard', type: 'GIK Palomar 4" — Standard' },
+                    { w: 11.8, h: 45.5, d: 4.0, variant: 'slim', type: 'Slim replacement — 11.8" × 45.5" × 4"' }
                 ];
                 for (const spec of widths) {
                     const minCenter = minLimitZ + spec.w / 2;
@@ -2281,7 +2283,7 @@
             const r4Panel = makeSolvedPanel('PNL-R4', 'Right Wall', halfW - 2.0, r4,
                 r4Exact ? 'Mirrored counterpart w/ PNL-L4' : 'Offset counterpart w/ PNL-L4',
                 r4.render
-                    ? (r4Exact ? 'Exact mirror retained; right-wall geometry permits it.' : 'Exact mirror blocked; nearest collision-free right-wall bay selected. Acoustic counterpart is offset from PNL-L4.')
+                    ? (r4Exact ? 'Exact mirror retained; right-wall geometry permits it.' : 'Exact mirror blocked; reflection-target-scored collision-free right-wall bay selected. Acoustic counterpart is offset from PNL-L4.')
                     : 'Not placed: no collision-free right-wall bay is available.');
             rightPanelsForCollision.push(r4Panel);
 
@@ -4713,7 +4715,7 @@ function buildLiveInstallationRecords(layout, arch) {
    wallClearance=ch.id==='SL'?ch.x-metrics.halfX-(-state.roomW/2+0.4):(state.roomW/2-0.4)-(ch.x+metrics.halfX);
    wallLabel='Side wall to nearest cabinet surface: '+f(wallClearance)+' in (3-in target)';
   }
-  const target = ch.group==='Atmos' ? {x:ch.desiredX,y:ch.y,z:ch.desiredZ} : {x:ch.x,y:ch.y,z:ch.z};
+  const target = ch.group==='Atmos' ? {x:ch.desiredX,y:ch.desiredY,z:ch.desiredZ} : {x:ch.x,y:ch.y,z:ch.z};
   const targetDelta = {x:ch.x-target.x,y:ch.y-target.y,z:ch.z-target.z};
   const route = ch.group==='Atmos' ? getAtmosMountRouteGeometry(ch,arch) : null;
   const flangeClearance = route?.flange && state.atmosMountOpt===2 ? {
