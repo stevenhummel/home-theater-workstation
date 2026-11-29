@@ -1900,8 +1900,8 @@
             const ranges = Object.fromEntries(Object.keys(baseGeometry).map(k=>[k,allRanges[k]]));
             // Coordinate descent: coarse-to-fine 1D searches over each independent
             // array dimension. Rebuilding the layout enforces actual bracket/cabinet geometry.
-            [6,3,1.5].forEach(step => {
-                Object.keys(bestGeometry).forEach(key => {
+            [6,3,1.5,0.75,0.375].forEach(step => {
+                for(let pass=0;pass<2;pass++) Object.keys(bestGeometry).forEach(key => {
                     [-step,step].forEach(delta => {
                         const limits = ranges[key];
                         const value = clampValue(bestGeometry[key]+delta,limits[0],limits[1]);
@@ -1946,7 +1946,7 @@
                 bestLayout.standardNote='Hybrid 7.1.4: Adaptive Expert 80/10/10 optimizes FL/FR, SL/SR and SBL/SBR only; HTG / Theater at Home 0.70×A square-grid positions the four Atmos channels. All four Atmos aim targets follow the current MLP.';
             }
             bestLayout.optimization = {
-                profile:'mlp80',
+                profile:state.expertProfile||'mlp80',
                 label:profile.label,
                 weights:{center:profile.center,outer:profile.outer},
                 objective:bestScore,
