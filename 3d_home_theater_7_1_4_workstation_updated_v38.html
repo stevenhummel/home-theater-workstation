@@ -4697,6 +4697,7 @@ function buildLiveInstallationRecords(layout, arch) {
    mount={x:mx,y:my,z:mz};mountStatus='APPROX. WALL-PLATE DATUM';
    wallClearance=state.roomD-0.4-(ch.z+metrics.halfZ);wallLabel='Rear wall to nearest cabinet surface: '+f(wallClearance)+' in';
   } else if(ch.id==='SL'||ch.id==='SR'){
+   hardware='VideoSecu ML411B articulating wall mount';
    plane=ch.id==='SL'?'Left wall inside face':'Right wall inside face';
    mx=ch.id==='SL'?-state.roomW/2+0.4:state.roomW/2-0.4;my=ch.y;mz=ch.z;
    mount={x:mx,y:my,z:mz};mountStatus='APPROX. WALL-PLATE DATUM';
@@ -4715,7 +4716,7 @@ function buildLiveInstallationRecords(layout, arch) {
   if(ch.id==='FL'||ch.id==='FR'||ch.id==='SBL'||ch.id==='SBR'){
    holeInfo='WALI SWM201: transfer the two wood wall-plate fixing slots from the actual plate; center spacing is not dimensioned in the manual. Manual wood guidance: 3.8 mm pilot × 50 mm deep; supplied M6×50 mm lag bolts and washers into framing. Masonry illustration shows four anchors; 8 mm holes, 50 mm drilled depth / 40 mm embedment. Verify substrate and hardware on site.';
   } else if(ch.id==='SL'||ch.id==='SR'){
-   holeInfo='Articulating bracket model/pattern is not recorded. Transfer every hole from the actual bracket template; fasten to verified stud/blocking or substrate-rated anchors. No hole spacing is assumed.';
+   holeInfo='VideoSecu ML411B: VESA plate rotated 45° before attaching speaker vertically using the TOP VESA hole. Wall-plate datum is separate from acoustic center. Exact pivot-to-hole offset and fixing-hole spacing are not assumed; transfer from physical mount and verify orientation before drilling.';
   } else if(ch.group==='Atmos'&&state.atmosMountOpt===1){
    holeInfo='Pyle drop-pole SKU/ceiling-plate pattern is not recorded. Locate joist/blocking and transfer the actual ceiling plate holes; no hole spacing is assumed.';
   } else if(ch.group==='Atmos'){
@@ -5530,7 +5531,7 @@ function v8InstallationAudit(layout,treatments,collisions){const rows=[];const t
  const fieldMissing=[!field.substrate?'substrate details not entered':null,!field.fastener?'fastener specification not entered':null,!field.holePattern?'mount hole pattern not entered':null,!field.cableClear?'cable clearance not entered':null,!field.studVerified?'framing/substrate not field-verified':null,!field.utilitiesChecked?'hidden utilities not checked':null,!field.fastenerVerified?'fastener/load suitability not confirmed':null,!field.drillVerified?'tool access not confirmed':null,!field.cableVerified?'cable/connector fit not confirmed':null].filter(Boolean);rows.push({id:'FIELD INSTALLATION RECORD',status:fieldMissing.length?'WARNING':'PASS',detail:fieldMissing.length?'Outstanding: '+fieldMissing.join('; '):'Installer has recorded all field verification items. This is a user attestation, not third-party certification.'});
  rows.push({id:'ALL SPEAKERS / STRUCTURE',status:'WARNING',detail:'Field survey required: locate studs/joists, verify substrate and hidden utilities, select rated fasteners with adequate embedment, and verify tool access.'});
  rows.push({id:'CABLES / CONNECTORS',status:'WARNING',detail:'Cable route, connector body, strain relief and minimum bend radius are not modeled; physically mock up each mount.'});
- rows.push({id:'ACOUSTIC PANELS',status:'WARNING',detail:'Panel layout is geometrically scheduled. Confirm actual wall hardware, panel mass, attachment substrate and manufacturer absorption data; all modeled acoustic panels use 24" × 48" × 4" dimensions; no narrower substitute is used.'});
+ rows.push({id:'ACOUSTIC PANELS',status:'WARNING',detail:'Panel solver prefers 24" × 48" × 4" panels and substitutes the approved 11.8" × 45.5" × 4" slim panel only when the standard panel has no legal bay. Confirm actual product absorption, mass, hardware and substrate.'});
  const fail=rows.filter(r=>r.status==='FAIL').length,warn=rows.filter(r=>r.status==='WARNING').length;
  v8$('v8InstallStatus').textContent=fail?fail+' modeled failure(s)':warn+' field hold point(s)';v8$('v8InstallStatus').className='text-xl font-bold mt-1 '+(fail?'text-red-300':'text-amber-300');v8$('v8InstallSummary').textContent=fail?'Resolve modeled failures before installation.': 'No modeled speaker failures; field verification remains mandatory.';
  v8$('v8ChecklistCount').textContent=fail+' fail • '+warn+' field checks • '+rows.filter(r=>r.status==='PASS').length+' modeled passes';
