@@ -1609,6 +1609,14 @@
                         speakerY = nextSpeakerY;
                         if (delta < 0.001) break;
                     }
+                    // Acoustic target is immutable: mounting feasibility must not move the
+                    // speaker. Recompute only its height to clear the soffit and support path.
+                    speakerX = x;
+                    speakerZ = desiredZ;
+                    metrics = getAimedBoxMetrics(speakerX, speakerY, speakerZ, cab);
+                    const cabinetClearY = arch.bhClearY - 1.5 - metrics.halfY;
+                    const mountClearY = arch.bhClearY - 0.48 - (metrics.rearOffset.y + metrics.rearNormal.y * rearHardwareOffset);
+                    speakerY = Math.min(cabinetClearY, mountClearY);
                     metrics = getAimedBoxMetrics(speakerX, speakerY, speakerZ, cab);
                     const poleAxisZ = speakerZ + metrics.rearOffset.z + metrics.rearNormal.z * rearHardwareOffset;
                     poleTopZ = poleAxisZ;
@@ -2260,33 +2268,21 @@
             placedLeft.push(l4Panel);
 
             const rightMinL4 = btEndZ + stdGap, rightMaxL4 = state.roomD - 10;
-            // L4 is a priority symmetry anchor. Reserve its exact mirrored footprint
-            // before allowing optional right-wall panels R1-R3 to occupy that bay.
-            // Only immovable geometry (bass trap, surround, wall limits and fixed
-            // obstructions) can prevent the R4 mirror.
-            const r4FixedPanels = rightPanelsForCollision.filter(p => p.id === 'BT-R');
-            const r4ExactCandidate = l4.render ? solveForPanelWidth(l4.z, pw, halfW - 2.0,
-                r4FixedPanels, rightObstructions, rightMinL4, rightMaxL4) : null;
-            const r4ExactFits = !!(r4ExactCandidate && Math.abs(r4ExactCandidate.z - l4.z) <= 0.01);
-            if (r4ExactFits) {
-                const r4Box = {x:halfW-2.0,y:panelCenterY,z:l4.z,w:pw,h:ph,d:pd};
-                // Suppress lower-priority right panels that conflict with the reserved
-                // mirror. Keep their records for diagnostics, but never render overlaps.
-                rightPanelsForCollision.filter(p => /^PNL-R[1-3]$/.test(p.id)).forEach(p => {
-                    if (panelsOverlap3D(r4Box,[p],stdGap)) {
-                        p.render = false;
-                        p.valid = false;
-                        p.reason = 'Suppressed to preserve the exact mirrored position of priority panel PNL-L4';
-                        p.note = 'Lower-priority panel yielded its bay to the required PNL-L4 symmetry mirror.';
-                    }
-                });
-            }
-            const r4 = r4ExactFits
-                ? {z:l4.z,valid:true,render:true,w:pw,h:ph,d:pd,variant:'standard',type:'GIK Palomar 4" — Standard',reason:''}
-                : {z:l4.z,valid:false,render:false,w:pw,h:ph,d:pd,variant:'standard',type:'GIK Palomar 4" — Standard',reason:'Exact mirrored position is blocked by fixed geometry on the right wall; PNL-L4 remains installed'};
+            // Preserve the left reflection panel, but do not require an exact mirror
+            // when the right wall's fixed architecture blocks that coordinate. Search
+            // the permitted right-wall bay for the nearest collision-free standard/slim
+            // panel position, accounting for existing R1-R3 panels and fixed obstacles.
+            const r4 = l4.render
+                ? solveNonOverlappingPanelZ(l4.z, halfW - 2.0, rightPanelsForCollision,
+                    rightObstructions, rightMinL4, rightMaxL4)
+                : {z:l4.z,valid:false,render:false,w:pw,h:ph,d:pd,variant:'standard',
+                   type:'GIK Palomar 4" — Standard',reason:'Priority left reflection panel PNL-L4 is not placed'};
+            const r4Exact = r4.render && Math.abs(r4.z-l4.z)<=0.01;
             const r4Panel = makeSolvedPanel('PNL-R4', 'Right Wall', halfW - 2.0, r4,
-                'Exact mirrored center w/ PNL-L4',
-                r4.render ? 'Priority exact mirror of PNL-L4; lower-priority R1-R3 yield if necessary.' : 'Not placed: exact mirrored footprint is blocked by fixed geometry.');
+                r4Exact ? 'Mirrored counterpart w/ PNL-L4' : 'Offset counterpart w/ PNL-L4',
+                r4.render
+                    ? (r4Exact ? 'Exact mirror retained; right-wall geometry permits it.' : 'Exact mirror blocked; nearest collision-free right-wall bay selected. Acoustic counterpart is offset from PNL-L4.')
+                    : 'Not placed: no collision-free right-wall bay is available.');
             rightPanelsForCollision.push(r4Panel);
 
             // If the exact R4 mirror cannot be installed, R5 becomes the
