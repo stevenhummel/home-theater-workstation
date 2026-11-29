@@ -1,0 +1,79 @@
+name: V38 browser validation
+on:
+  push:
+    branches:
+      - htw-v38-atmos-square-grid-methodology-20261128
+    paths:
+      - '3d_home_theater_7_1_4_workstation_updated_v38.html'
+      - '.github/workflows/v38-browser-validation.yml'
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Playwright
+        run: |
+          npm init -y
+          npm install playwright
+          npx playwright install --with-deps chromium
+      - name: Run V38 browser and geometry checks
+        run: |
+          cat > v38-browser-test.cjs <<'NODE'
+          const { chromium } = require('playwright');
+          const http = require('http');
+          const fs = require('fs');
+          const path = require('path');
+          const html = fs.readFileSync('3d_home_theater_7_1_4_workstation_updated_v38.html');
+          const server = http.createServer((req,res)=>{res.writeHead(200,{'content-type':'text/html'});res.end(html);});
+          (async()=>{
+            await new Promise(resolve=>server.listen(4173,resolve));
+            const browser=await chromium.launch({headless:true});
+            const page=await browser.newPage();
+            const pageErrors=[],consoleErrors=[];
+            page.on('pageerror',e=>pageErrors.push(String(e)));
+            page.on('console',m=>{if(m.type()==='error')consoleErrors.push(m.text());});
+            await page.goto('http://127.0.0.1:4173',{waitUntil:'networkidle',timeout:90000});
+            await page.waitForTimeout(2500);
+            const checks=await page.evaluate(()=>{
+              const result={};
+              result.title=document.title;
+              result.threeLoaded=typeof THREE!=='undefined';
+              result.newPanels=['v38CediaAudit','v38PolarStatus','v38Rp22Audit','v38SubAudit','v38MethodAudit'].every(id=>!!document.getElementById(id));
+              result.updateAll=typeof updateAll==='function';
+              const A=(state.atmosMountOpt===2?computeArchitecturalObstructions().bhClearY:state.ceilH)-state.earY;
+              const off=.7*A;
+              for(const key of ['tah','gurus']){
+                const l=computeMethodologyLayout(key);
+                const tfl=l.channels.find(c=>c.id==='TFL'),trl=l.channels.find(c=>c.id==='TRL');
+                result[key]={tfX:Math.abs(tfl.x),tfZ:Math.abs(state.mlpZ-tfl.z),trX:Math.abs(trl.x),trZ:Math.abs(trl.z-state.mlpZ),expected:off};
+              }
+              const expert=computeMethodologyLayout('expert');
+              result.expertOverheadHalfSpan=Math.abs(expert.channels.find(c=>c.id==='TFL').x);
+              result.requiredSeatHalfSpan=ARCH.sofaW/3;
+              const rec=buildLiveInstallationRecords(expert,computeArchitecturalObstructions());
+              result.sideMount=rec.find(r=>r.id==='SL');
+              result.hasV38PolarPenalty=typeof window.v38PolarPenalty==='function';
+              return result;
+            });
+            const failures=[];
+            if(!checks.title.includes('V38'))failures.push('document title not V38');
+            if(!checks.threeLoaded)failures.push('Three.js did not load');
+            if(!checks.newPanels)failures.push('V38 panels missing');
+            if(!checks.updateAll)failures.push('updateAll missing');
+            for(const key of ['tah','gurus'])for(const k of ['tfX','tfZ','trX','trZ'])if(Math.abs(checks[key][k]-checks[key].expected)>.05)failures.push(key+' '+k+' differs from 0.70A');
+            if(checks.expertOverheadHalfSpan+0.05<checks.requiredSeatHalfSpan)failures.push('Adaptive Expert overhead width does not span listening area');
+            if(!checks.sideMount.hardware.includes('VideoSecu ML411B'))failures.push('side mount hardware not recorded');
+            if(!checks.sideMount.holeInfo.includes('TOP VESA hole'))failures.push('side mount top-hole orientation missing');
+            if(!checks.hasV38PolarPenalty)failures.push('directivity penalty hook missing');
+            if(pageErrors.length)failures.push('page errors: '+pageErrors.join(' | '));
+            if(consoleErrors.length)failures.push('console errors: '+consoleErrors.join(' | '));
+            console.log(JSON.stringify({checks,failures},null,2));
+            await browser.close();server.close();
+            if(failures.length)process.exit(1);
+          })().catch(e=>{console.error(e);process.exit(1);});
+          NODE
+          node v38-browser-test.cjs
