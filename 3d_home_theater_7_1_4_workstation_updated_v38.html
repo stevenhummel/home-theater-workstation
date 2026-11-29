@@ -1816,12 +1816,14 @@
             let bestGeometry = {...baseGeometry};
             let bestLayout = base;
             let bestScore = objective(base,baseGeometry);
+            const seatCfg = typeof v8Inputs === 'function' ? v8Inputs().seats : null;
+            const listeningHalfWidth = seatCfg ? Math.max(Math.abs(seatCfg.left.x),Math.abs(seatCfg.right.x)) : ARCH.sofaW/3;
             const ranges = {
                 mainHalfSpan:[42,Math.min(state.roomW/2-14, state.mlpZ*Math.tan(THREE.MathUtils.degToRad(38)))],
                 sideZ:[Math.max(72,state.mlpZ-24),Math.min(state.roomD-24,state.mlpZ+28)],
                 rearHalfSpan:[ARCH.rearDoorW/2+14,state.roomW/2-16],
                 // CEDIA listening-area safeguard: overhead pair spans the modeled outer-seat head centers.
-                atmosHalfX:[Math.min(ARCH.sofaW/3,state.roomW/2-16),state.roomW/2-16],
+                atmosHalfX:[Math.min(listeningHalfWidth,state.roomW/2-16),state.roomW/2-16],
                 tfZ:[Math.max(18,arch.bhStart-42),Math.min(state.mlpZ-8,arch.bhStart+30)],
                 trZ:[Math.max(state.mlpZ+8,arch.bhEnd-30),Math.min(state.roomD-18,arch.bhEnd+42)]
             };
