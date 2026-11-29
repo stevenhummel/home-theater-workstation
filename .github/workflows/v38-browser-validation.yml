@@ -49,7 +49,7 @@ jobs:
             await page.waitForTimeout(2500);
             const capture=await page.evaluate(()=>{
               const D=window.__v38Debug;if(!D)throw new Error('V38 debug surface missing'); const st=D.getState(); const keys=['dolby','studio','gurus','advice','tah','cedia','trinnov','expert','hybrid'];
-              const summary={title:document.title,threeLoaded:typeof THREE!=='undefined',pagePanels:['v38CediaAudit','v38PolarStatus','v38Rp22Audit','v38SubAudit','v38MethodAudit'].map(id=>({id,present:!!document.getElementById(id)})),settings:{roomW:st.roomW,roomD:st.roomD,ceilH:st.ceilH,bhDrop:st.bhDrop,mlpZ:st.mlpZ,earY:st.earY,atmosMountOpt:st.atmosMountOpt,bedMountMode:st.bedMountMode,expertProfile:st.expertProfile,subCount:st.subCount},methodologies:{}};
+              const summary={title:document.title,threeLoaded:typeof THREE!=='undefined',pagePanels:['v38CediaAudit','v38PolarStatus','v38Rp22Audit','v38SubAudit','v38MethodAudit'].map(id=>({id,present:!!document.getElementById(id)})),settings:{roomW:st.roomW,roomD:st.roomD,ceilH:st.ceilH,bhDrop:st.bhDrop,mlpZ:st.mlpZ,earY:st.earY,sofaW:ARCH.sofaW,atmosMountOpt:st.atmosMountOpt,bedMountMode:st.bedMountMode,expertProfile:st.expertProfile,subCount:st.subCount},methodologies:{}};
               const arch=D.computeArchitecturalObstructions();
               summary.architecture={bulkhead:{start:arch.bhStart,end:arch.bhEnd,clearY:arch.bhClearY,halfW:arch.halfW},beamCollision:arch.beamCollision,sofaBackZ:arch.sofaBackZ};
               const auditTreatments=t=>{
@@ -143,7 +143,7 @@ jobs:
             // This avoids comparing the optimizer's profile-specific objective values directly.
             const scoreBed=(profile,centerWeight,outerWeight)=>{
               const rows=capture.expertProfiles[profile].speakers.filter(r=>['FL','FR','SL','SR','SBL','SBR'].includes(r.id));
-              const seats=[{x:-46.8,w:outerWeight},{x:0,w:centerWeight},{x:46.8,w:outerWeight}];
+              const seats=[{x:-capture.settings.sofaW/3,w:outerWeight},{x:0,w:centerWeight},{x:capture.settings.sofaW/3,w:outerWeight}];
               const targets={FL:28.5,FR:28.5,SL:93,SR:93,SBL:145,SBR:145};
               let total=0,weight=0;
               for(const r of rows)for(const seat of seats){const dx=r.acoustic.x-seat.x,dz=capture.settings.mlpZ-r.acoustic.z;const az=Math.atan2(Math.abs(dx),dz)*180/Math.PI;total+=seat.w*Math.pow(az-targets[r.id],2);weight+=seat.w;}
