@@ -1306,9 +1306,9 @@
                 } else if (state.atmosMountOpt === 2) {
                     const frontClear = (flange.position.z - halfFlangeZ) - arch.bhStart;
                     const rearClear = arch.bhEnd - (flange.position.z + halfFlangeZ);
-                    if (frontClear < 0.95 || rearClear < 0.95) {
+                    if (frontClear < 0.0 || rearClear < 0.0) {
                         valid = false;
-                        reason = reason || 'Soffit flange does not maintain 1-inch bulkhead-edge clearance';
+                        reason = reason || 'Soffit flange physically overlaps the bulkhead edge';
                     }
                 } else {
                     const flangeBottom = flange.position.y - flange.height / 2;
