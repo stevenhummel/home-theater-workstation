@@ -1182,10 +1182,10 @@
                 return true;
             };
 
-            // For the soffit-mounted option, every hardware component must remain
-            // inside the bulkhead's plan footprint. Check the swept radius of each
-            // tube/hinge/adapter segment, not merely its centerline or collisions
-            // with the bulkhead's solid volume.
+            // Every active Atmos mounting option must keep all mounting hardware
+            // inside the bulkhead plan footprint. This applies to ceiling-drop poles
+            // as well as soffit mounts; speaker cabinet overhang is intentionally excluded.
+            // Check swept hardware envelopes, not only segment centerlines.
             const segmentWithinBulkheadFootprint = (a, b, r) => {
                 const n = sampleCount(a, b, r);
                 for (let i = 0; i <= n; i++) {
@@ -1219,15 +1219,14 @@
                     const clear = testSegments.every(([a, b, r]) =>
                         segmentClearsCabinet(a, b, r) &&
                         segmentClearsBulkhead(a, b, r) &&
-                        (!isSoffit || segmentWithinBulkheadFootprint(a, b, r))
+                        segmentWithinBulkheadFootprint(a, b, r)
                     );
-                    // The complete 5.5" × 5.5" flange must also remain within
-                    // the underside footprint; no part may overhang an edge.
-                    const flangeFits = !isSoffit || (
+                    // The complete 5.5" × 5.5" mounting plate must fit inside
+                    // the bulkhead plan footprint for BOTH ceiling and soffit options.
+                    const flangeFits =
                         Math.abs(escape.x) + 2.75 <= arch.halfW + 0.001 &&
                         escape.z - 2.75 >= arch.bhStart - 0.001 &&
-                        escape.z + 2.75 <= arch.bhEnd + 0.001
-                    );
+                        escape.z + 2.75 <= arch.bhEnd + 0.001;
                     if (clear && flangeFits) {
                         segments = testSegments;
                         break;
@@ -1236,9 +1235,7 @@
                 }
                 if (escapeDistance > 7.0) {
                     valid = false;
-                    reason = isSoffit
-                        ? 'No collision-free center-rear route with the complete flange inside the bulkhead underside'
-                        : 'No collision-free center-rear standoff and vertical pole path';
+                    reason = 'HOLD — no collision-free center-rear route with every mounting component and the complete flange inside the bulkhead footprint';
                 }
                 flange = {
                     position: escape ? new THREE.Vector3(escape.x, flangeY, escape.z) : new THREE.Vector3(ch.x, flangeY, ch.z),
@@ -1309,10 +1306,9 @@
                 };
             }
 
-            // Validate the actual flange footprint as well as the connecting rods.
-            // Option 1 sits flush to the upper ceiling outside the bulkhead; Option 2 sits
-            // flush to the soffit underside inside its perimeter; Option 2 sits flush to
-            // the external vertical face of the bulkhead.
+            // Validate the actual flange footprint as well as every connecting rod.
+            // The footprint rule is independent of mounting plane: neither ceiling-drop
+            // nor soffit hardware may overhang the bulkhead plan perimeter.
             if (flange) {
                 const halfFlangeX = flange.width / 2;
                 const halfFlangeZ = flange.depth / 2;
@@ -1321,20 +1317,13 @@
                     valid = false;
                     reason = reason || 'Mounting flange exceeds the room-side clearance envelope';
                 }
-                if (state.atmosMountOpt === 1) {
-                    const zClear = ch.isFrontAtmos
-                        ? arch.bhStart - (flange.position.z + halfFlangeZ)
-                        : (flange.position.z - halfFlangeZ) - arch.bhEnd;
-                    if (zClear < 0.95) {
-                        valid = false;
-                        reason = reason || 'Ceiling flange overlaps or approaches the bulkhead edge';
-                    }
-                } else if (state.atmosMountOpt === 2) {
+                if (state.atmosMountOpt === 1 || state.atmosMountOpt === 2) {
+                    const leftClear = arch.halfW - (Math.abs(flange.position.x) + halfFlangeX);
                     const frontClear = (flange.position.z - halfFlangeZ) - arch.bhStart;
                     const rearClear = arch.bhEnd - (flange.position.z + halfFlangeZ);
-                    if (frontClear < -0.01 || rearClear < -0.01) {
+                    if (leftClear < -0.01 || frontClear < -0.01 || rearClear < -0.01) {
                         valid = false;
-                        reason = reason || 'Soffit flange physically overlaps the bulkhead edge';
+                        reason = reason || 'Mounting flange extends beyond the bulkhead plan footprint';
                     }
                 } else {
                     const flangeBottom = flange.position.y - flange.height / 2;
@@ -3794,7 +3783,7 @@
                         mountRoute.segments.forEach(([a, b, radius]) => addMountRod(a, b, radius));
                     }
 
-                    if (mountRoute.flange) {
+                    if (mountRoute.valid && mountRoute.flange) {
                         const flange = new THREE.Mesh(
                             new THREE.BoxGeometry(mountRoute.flange.width, mountRoute.flange.height, mountRoute.flange.depth),
                             matYellowPole
@@ -3807,7 +3796,7 @@
                     // Horizontal Atmos Option 2 adapter: compact MI-SB03-style dual-axis
                     // hinge with 8.5-inch slotted mending plate and three-washer standoffs.
                     // Illustrative geometry; verify real plate pattern/clearances before install.
-                    if (state.atmosMountOpt === 2 && state.atmosOrient === 'horizontal') {
+                    if (mountRoute.valid && state.atmosMountOpt === 2 && state.atmosOrient === 'horizontal') {
                         const adapterMat = new THREE.MeshStandardMaterial({ color: 0x171a1f, metalness: 0.78, roughness: 0.38 });
                         const rearZ = -(ch.dims.d / 2 + 0.16);
                         const mending = new THREE.Mesh(new THREE.BoxGeometry(8.5, 1.15, 0.125), adapterMat);
