@@ -112,3 +112,5 @@ jobs:
 # Browser harness updated for explicit V38 debug surface.
 
 # Syntax diagnostic rerun.
+
+# Rerun after correcting syntax-check expression and artifact directory.
