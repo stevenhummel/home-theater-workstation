@@ -48,7 +48,7 @@ jobs:
             await page.goto('http://127.0.0.1:4173',{waitUntil:'networkidle',timeout:90000});
             await page.waitForTimeout(2500);
             const capture=await page.evaluate(()=>{
-              const D=window.__v38Debug;if(!D)throw new Error('V38 debug surface missing'); const st=D.getState(); const keys=['dolby','studio','gurus','advice','tah','cedia','trinnov','expert'];
+              const D=window.__v38Debug;if(!D)throw new Error('V38 debug surface missing'); const st=D.getState(); const keys=['dolby','studio','gurus','advice','tah','cedia','trinnov','expert','hybrid'];
               const summary={title:document.title,threeLoaded:typeof THREE!=='undefined',pagePanels:['v38CediaAudit','v38PolarStatus','v38Rp22Audit','v38SubAudit','v38MethodAudit'].map(id=>({id,present:!!document.getElementById(id)})),settings:{roomW:st.roomW,roomD:st.roomD,ceilH:st.ceilH,bhDrop:st.bhDrop,mlpZ:st.mlpZ,earY:st.earY,atmosMountOpt:st.atmosMountOpt,bedMountMode:st.bedMountMode,expertProfile:st.expertProfile,subCount:st.subCount},methodologies:{}};
               const arch=D.computeArchitecturalObstructions();
               summary.architecture={bulkhead:{start:arch.bhStart,end:arch.bhEnd,clearY:arch.bhClearY,halfW:arch.halfW},beamCollision:arch.beamCollision,sofaBackZ:arch.sofaBackZ};
@@ -139,6 +139,24 @@ jobs:
             await page.screenshot({path:'v38-1-capture/v38-full-workstation.png',fullPage:true});
             fs.writeFileSync('v38-1-capture/v38-live-installation-records.json',JSON.stringify({capturedAt:new Date().toISOString(),browser:'Playwright Chromium',...capture,pageErrors,consoleErrors},null,2));
             const failures=[];
+            // Compare 80/10/10 and 70/15/15 bed-layer geometry on identical seat weights.
+            // This avoids comparing the optimizer's profile-specific objective values directly.
+            const scoreBed=(profile,centerWeight,outerWeight)=>{
+              const rows=capture.expertProfiles[profile].speakers.filter(r=>['FL','FR','SL','SR','SBL','SBR'].includes(r.id));
+              const seats=[{x:-46.8,w:outerWeight},{x:0,w:centerWeight},{x:46.8,w:outerWeight}];
+              const targets={FL:28.5,FR:28.5,SL:93,SR:93,SBL:145,SBR:145};
+              let total=0,weight=0;
+              for(const r of rows)for(const seat of seats){const dx=r.acoustic.x-seat.x,dz=capture.settings.mlpZ-r.acoustic.z;const az=Math.atan2(Math.abs(dx),dz)*180/Math.PI;total+=seat.w*Math.pow(az-targets[r.id],2);weight+=seat.w;}
+              return total/weight;
+            };
+            capture.expertBedComparison={
+              score80LayoutUnder801010:scoreBed('mlp80',0.8,0.1),
+              score70LayoutUnder801010:scoreBed('mlp70',0.8,0.1),
+              score80LayoutUnder701515:scoreBed('mlp80',0.7,0.15),
+              score70LayoutUnder701515:scoreBed('mlp70',0.7,0.15),
+              interpretation:'Lower is better; common bed-layer squared-azimuth-error score, same six directional channels and same seat coordinates; optimizer-specific objective values are not compared.'
+            };
+            if(!(capture.expertBedComparison.score80LayoutUnder801010 < capture.expertBedComparison.score70LayoutUnder801010)) failures.push('80/10/10 bed layout did not outperform 70/15/15 under the common 80/10/10 bed-layer score');
             if(!capture.title.includes('V38'))failures.push('V38 title missing');
             if(!capture.expertProfiles || Object.keys(capture.expertProfiles).length!==3)failures.push('Expected all three Expert profile runs');
             for(const p of ['mlp80','mlp70','mlp60']) if(!capture.expertProfiles?.[p]?.optimization) failures.push('Missing optimizer result for '+p);
@@ -177,10 +195,10 @@ jobs:
               if(!b.speakerIdsMatch||!b.mountIdsMatch||!b.scheduleIdsMatch||b.speakerCoordinateMismatches?.length||b.mountCoordinateMismatches?.length)failures.push('Rendered blueprint / schedule mismatch in expert '+profile+': '+JSON.stringify(b));
             }
             if(!capture.threeLoaded)failures.push('Three.js not loaded');
-            if(Object.values(capture.methodologies).length!==8)failures.push('Expected 8 methodology records');
+            if(Object.values(capture.methodologies).length!==9)failures.push('Expected 9 methodology records including Hybrid');
             if(pageErrors.length)failures.push('Page errors: '+pageErrors.join(' | '));
             if(consoleErrors.length)failures.push('Console errors: '+consoleErrors.join(' | '));
-            const out={expertProfiles:Object.fromEntries(Object.entries(capture.expertProfiles||{}).map(([k,v])=>[k,{objective:v.optimization?.objective,geometry:v.optimization?.geometry,collisions:v.collisions,treatmentAudit:v.treatmentAudit,renderedBlueprintAudit:v.renderedBlueprintAudit}])),methodologies:Object.fromEntries(Object.entries(capture.methodologies).map(([k,v])=>[k,{collisions:v.collisions.length,collisionDetails:v.collisions,optimization:v.optimization,geometry:v.geometry,mountClearances:v.mountClearances,treatmentAudit:v.treatmentAudit,renderedBlueprintAudit:v.renderedBlueprintAudit}])),pageErrors,consoleErrors,failures};
+            const out={expertBedComparison:capture.expertBedComparison,expertProfiles:Object.fromEntries(Object.entries(capture.expertProfiles||{}).map(([k,v])=>[k,{objective:v.optimization?.objective,geometry:v.optimization?.geometry,collisions:v.collisions,treatmentAudit:v.treatmentAudit,renderedBlueprintAudit:v.renderedBlueprintAudit}])),methodologies:Object.fromEntries(Object.entries(capture.methodologies).map(([k,v])=>[k,{collisions:v.collisions.length,collisionDetails:v.collisions,optimization:v.optimization,geometry:v.geometry,mountClearances:v.mountClearances,treatmentAudit:v.treatmentAudit,renderedBlueprintAudit:v.renderedBlueprintAudit}])),pageErrors,consoleErrors,failures};
             fs.writeFileSync('v38-1-capture/v38-validation-summary.json',JSON.stringify(out,null,2));
             console.log(JSON.stringify(out,null,2));
             await browser.close();server.close();
