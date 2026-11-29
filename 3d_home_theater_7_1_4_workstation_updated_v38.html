@@ -1197,6 +1197,24 @@
                 return true;
             };
 
+            // Option 2's horizontal adapter is an 8.5" × 1.15" × 0.125"
+            // plate attached behind the speaker. Audit its rotated corner points
+            // independently; the support-tube radius is not a substitute for plate width.
+            const horizontalAdapterWithinBulkhead = () => {
+                if (state.atmosMountOpt !== 2 || state.atmosOrient !== 'horizontal') return true;
+                const localCenter = new THREE.Vector3(0, 0, -(ch.dims.d / 2 + 0.16));
+                const worldCenter = center.clone().add(localCenter.applyQuaternion(metrics.quaternion));
+                for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+                    const corner = worldCenter.clone().add(
+                        new THREE.Vector3(sx * 4.25, 0, sz * 0.0625).applyQuaternion(metrics.quaternion)
+                    );
+                    if (Math.abs(corner.x) > arch.halfW + 0.001 ||
+                        corner.z < arch.bhStart - 0.001 ||
+                        corner.z > arch.bhEnd + 0.001) return false;
+                }
+                return true;
+            };
+
             let segments = [];
             let flange = null;
             let valid = true;
@@ -1227,7 +1245,7 @@
                         Math.abs(escape.x) + 2.75 <= arch.halfW + 0.001 &&
                         escape.z - 2.75 >= arch.bhStart - 0.001 &&
                         escape.z + 2.75 <= arch.bhEnd + 0.001;
-                    if (clear && flangeFits) {
+                    if (clear && flangeFits && horizontalAdapterWithinBulkhead()) {
                         segments = testSegments;
                         break;
                     }
@@ -1235,7 +1253,7 @@
                 }
                 if (escapeDistance > 7.0) {
                     valid = false;
-                    reason = 'HOLD — no collision-free center-rear route with every mounting component and the complete flange inside the bulkhead footprint';
+                    reason = 'No collision-free center-rear route with every mounting component and the complete flange inside the bulkhead footprint';
                 }
                 flange = {
                     position: escape ? new THREE.Vector3(escape.x, flangeY, escape.z) : new THREE.Vector3(ch.x, flangeY, ch.z),
@@ -1348,7 +1366,8 @@
                    !!flange &&
                    Math.abs(flange.position.x) + flange.width / 2 <= arch.halfW + 0.001 &&
                    flange.position.z - flange.depth / 2 >= arch.bhStart - 0.001 &&
-                   flange.position.z + flange.depth / 2 <= arch.bhEnd + 0.001)
+                   flange.position.z + flange.depth / 2 <= arch.bhEnd + 0.001 &&
+                   horizontalAdapterWithinBulkhead())
                 : null;
             if ((state.atmosMountOpt === 1 || state.atmosMountOpt === 2) && valid && !footprintValid) {
                 valid = false;
