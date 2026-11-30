@@ -4449,14 +4449,14 @@
                   sbl=aaBracket('SBL'),sbr=aaBracket('SBR'),tfl=aaBracket('TFL'),tfr=aaBracket('TFR'),
                   trl=aaBracket('TRL'),trr=aaBracket('TRR');
             if(fl&&fr) aaRows.push(aaRow('Left & Right Front Speakers',
-                'Left bracket center '+aaFmt(state.roomW/2+fl.x)+' from left wall; right bracket center '+aaFmt(state.roomW/2-fr.x)+' from right wall; bracket centers '+aaPairX('FL','FR')+' apart; bracket center '+aaBracketAff(['FL','FR'])+'. Cabinet base '+aaAff(['FL','FR'],'base')+'; tweeter center '+aaAff(['FL','FR'],'tweeter')+'. WALI SWM201 — provisional wall-plate datum.'));
+                'L/R bracket centers '+aaFmt((state.roomW/2+fl.x+state.roomW/2-fr.x)/2)+' from left/right wall (respectively); '+aaPairX('FL','FR')+' apart; bracket center '+aaBracketAff(['FL','FR'])+'. Cabinet base '+aaAff(['FL','FR'],'base')+'; tweeter center '+aaAff(['FL','FR'],'tweeter')+'. WALI SWM201 — provisional wall-plate datum.'));
             else aaRows.push(aaRow('Left & Right Front Speakers','Bracket datum unavailable.'));
             if(recById.C) aaRows.push(aaRow('Center Speaker','Centered on room centerline and supported by the media cabinet; no mounting bracket. Cabinet support surface '+aaFmt(recById.C.bracket?.y??19.5)+' AFF.'));
             if(sl&&sr) aaRows.push(aaRow('Main / Side Surround Speakers',
                 'Bracket centers '+aaFmt(aaMean(['SL','SR'],id=>aaBracket(id)?.z))+' inward from the front wall; bracket center '+aaBracketAff(['SL','SR'])+'. Cabinet base '+aaAff(['SL','SR'],'base')+'; tweeter center '+aaAff(['SL','SR'],'tweeter')+'. VideoSecu ML411B, Option A upper-rear insert; modeled wall-plate datum, verify physical pivot/plate transfer.'));
             else aaRows.push(aaRow('Main / Side Surround Speakers','Bracket datum unavailable.'));
             if(sbl&&sbr) aaRows.push(aaRow('Rear Surround Speakers',
-                'Left bracket center '+aaFmt(state.roomW/2+sbl.x)+' from left wall; right bracket center '+aaFmt(state.roomW/2-sbr.x)+' from right wall; bracket centers '+aaPairX('SBL','SBR')+' apart; bracket center '+aaBracketAff(['SBL','SBR'])+'. Cabinet base '+aaAff(['SBL','SBR'],'base')+'; tweeter center '+aaAff(['SBL','SBR'],'tweeter')+'. WALI SWM201 — provisional wall-plate datum.'));
+                'L/R bracket centers '+aaFmt((state.roomW/2+sbl.x+state.roomW/2-sbr.x)/2)+' from left/right wall (respectively); '+aaPairX('SBL','SBR')+' apart; bracket center '+aaBracketAff(['SBL','SBR'])+'. Cabinet base '+aaAff(['SBL','SBR'],'base')+'; tweeter center '+aaAff(['SBL','SBR'],'tweeter')+'. WALI SWM201 — provisional wall-plate datum.'));
             else aaRows.push(aaRow('Rear Surround Speakers','Bracket datum unavailable.'));
             const aaAtmosRow=(label,ids,a,b,edgeZ,front)=>{
                 if(!a||!b) return aaRow(label,'HOLD — no verified collision-free bracket/flange datum for the selected mount option.');
