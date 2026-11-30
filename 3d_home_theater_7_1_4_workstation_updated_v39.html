@@ -512,6 +512,20 @@
                 <div id="rationaleCardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
             </section>
 
+            <!-- AUDIO ADVICE-STYLE LIVE INSTALLATION ATTACHMENT -->
+            <section id="audioAdviceInstallationAttachment" class="bg-[#11161f] border border-cyan-500/30 rounded-2xl p-5 shadow-xl space-y-3">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h2 class="text-sm font-bold tracking-wider uppercase text-white">Audio Installation Set-Out Sheet</h2>
+                        <p class="text-xs text-slate-400">Contractor-facing bracket-center measurements with cabinet-base and tweeter references. Automatically recalculates for the selected methodology and current room, mount and speaker settings.</p>
+                    </div>
+                    <span id="audioAdviceSelectedModel" class="text-[10px] font-mono px-2 py-1 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">Selected model</span>
+                    <div class="flex flex-wrap gap-x-4 gap-y-1 text-[10px] mt-2"><span style="color:#3b82f6">● Front L/R</span><span style="color:#22d3ee">● Center</span><span style="color:#a78bfa">● Side surrounds</span><span style="color:#c084fc">● Rear surrounds</span><span style="color:#34d399">● Atmos</span></div>
+                </div>
+                <div id="audioAdviceInstallationTable" class="overflow-x-auto text-xs"></div>
+                <p class="text-[10px] text-slate-500">All set-out distances and pair spacings reference modeled mounting-bracket centers. AFF = above finished floor. Wall-plate datums marked provisional and Atmos flange/hole positions require transfer from the actual assembled hardware; this sheet is a live layout schedule, not a substitute for physical mount-template verification.</p>
+            </section>
+
             <!-- LIVE SPEAKER / MOUNT COORDINATE CHART -->
             <section class="bg-[#11161f] border border-cyan-500/30 rounded-2xl p-5 shadow-xl space-y-3">
                 <div>
@@ -520,19 +534,6 @@
                     <div class="flex flex-wrap gap-x-4 gap-y-1 text-[10px] mt-2"><span style="color:#3b82f6">● Front L/R</span><span style="color:#22d3ee">● Center</span><span style="color:#f59e0b">● Subwoofer</span><span style="color:#a78bfa">● Side surrounds</span><span style="color:#c084fc">● Rear surrounds</span><span style="color:#34d399">● Atmos</span></div>
                 </div>
                 <div id="liveSpeakerMountSchedule" class="overflow-x-auto text-xs"></div>
-            </section>
-
-            <!-- AUDIO ADVICE-STYLE LIVE INSTALLATION ATTACHMENT -->
-            <section id="audioAdviceInstallationAttachment" class="bg-[#11161f] border border-emerald-500/30 rounded-2xl p-5 shadow-xl space-y-3">
-                <div class="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                        <h2 class="text-sm font-bold tracking-wider uppercase text-white">Audio Installation Set-Out Sheet</h2>
-                        <p class="text-xs text-slate-400">Contractor-facing bracket-center measurements with cabinet-base and tweeter references. Automatically recalculates for the selected methodology and current room, mount and speaker settings.</p>
-                    </div>
-                    <span id="audioAdviceSelectedModel" class="text-[10px] font-mono px-2 py-1 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">Selected model</span>
-                </div>
-                <div id="audioAdviceInstallationTable" class="overflow-x-auto text-xs"></div>
-                <p class="text-[10px] text-slate-500">All set-out distances and pair spacings reference modeled mounting-bracket centers. AFF = above finished floor. Wall-plate datums marked provisional and Atmos flange/hole positions require transfer from the actual assembled hardware; this sheet is a live layout schedule, not a substitute for physical mount-template verification.</p>
             </section>
 
             <!-- SCHEDULE A: MASTER INSTALLATION SCHEDULE -->
@@ -4439,7 +4440,10 @@
                 const v=aaMean(ids,id=>aaBracket(id)?.y);
                 return Number.isFinite(v)?aaFmt(v)+' AFF':'HOLD — MOUNT ROUTE / DATUM';
             };
-            const aaRow = (label, detail) => '<tr class="border-b border-slate-800/80 align-top"><td class="p-2 font-semibold text-white">'+label+'</td><td class="p-2 text-slate-300">'+detail+'</td></tr>';
+            const aaRow = (label, detail) => {
+                const color=label.includes('Front Speakers')?'#3b82f6':label.includes('Center')?'#22d3ee':label.includes('Main / Side')?'#a78bfa':label.includes('Rear Surround')?'#c084fc':label.includes('Atmos')?'#34d399':'#cbd5e1';
+                return '<tr class="border-b border-slate-800/80 align-top"><td class="p-2 font-semibold text-white" style="border-left:3px solid '+color+';color:'+color+'">'+label+'</td><td class="p-2 text-slate-300">'+detail+'</td></tr>';
+            };
             const aaRows = [];
             const fl=aaBracket('FL'),fr=aaBracket('FR'),sl=aaBracket('SL'),sr=aaBracket('SR'),
                   sbl=aaBracket('SBL'),sbr=aaBracket('SBR'),tfl=aaBracket('TFL'),tfr=aaBracket('TFR'),
