@@ -4869,17 +4869,17 @@ function buildLiveInstallationRecords(layout, arch) {
    }
    wallLabel='Ceiling/soffit mount; no wall clearance';
   } else if(ch.id==='FL'||ch.id==='FR'){
-   plane='Front wall inside face';mx=ch.x;my=ch.y;mz=0.4;
+   plane='Front wall inside face';mx=ch.x;my=Number.isFinite(ch.bottomY)?ch.bottomY:ch.y-ch.dims.h/2;mz=0.4;
    mount={x:mx,y:my,z:mz};mountStatus='APPROX. WALL-PLATE DATUM';
    wallClearance=ch.z-metrics.halfZ-0.4;wallLabel='Front wall to nearest cabinet surface: '+f(wallClearance)+' in';
   } else if(ch.id==='SBL'||ch.id==='SBR'){
-   plane='Rear wall inside face';mx=ch.x;my=ch.y;mz=state.roomD-0.4;
+   plane='Rear wall inside face';mx=ch.x;my=Number.isFinite(ch.bottomY)?ch.bottomY:ch.y-ch.dims.h/2;mz=state.roomD-0.4;
    mount={x:mx,y:my,z:mz};mountStatus='APPROX. WALL-PLATE DATUM';
    wallClearance=state.roomD-0.4-(ch.z+metrics.halfZ);wallLabel='Rear wall to nearest cabinet surface: '+f(wallClearance)+' in';
   } else if(ch.id==='SL'||ch.id==='SR'){
    hardware='VideoSecu ML411B articulating wall mount';
    plane=ch.id==='SL'?'Left wall inside face':'Right wall inside face';
-   mx=ch.id==='SL'?-state.roomW/2+0.4:state.roomW/2-0.4;my=ch.y;mz=ch.z;
+   mx=ch.id==='SL'?-state.roomW/2+0.4:state.roomW/2-0.4;my=(Number.isFinite(ch.tweeterY)?ch.tweeterY:ch.y)+3.25;mz=ch.z;
    mount={x:mx,y:my,z:mz};mountStatus='APPROX. WALL-PLATE DATUM';
    wallClearance=ch.id==='SL'?ch.x-metrics.halfX-(-state.roomW/2+0.4):(state.roomW/2-0.4)-(ch.x+metrics.halfX);
    wallLabel='Side wall to nearest cabinet surface: '+f(wallClearance)+' in (3-in target)';
