@@ -1277,7 +1277,8 @@
                     // underside plate plane; otherwise this configuration is HOLD.
                     platePlaneMatches &&
                     segmentClearsCabinet(miPivot, miPlate, 0.25) &&
-                    segmentWithinBulkheadFootprint(miPivot, miPlate, 0.25);
+                    segmentWithinBulkheadFootprint(miPivot, miPlate, 0.25) &&
+                    horizontalAdapterWithinBulkhead();
                 if (!clear) {
                     valid = false;
                     reason = Math.abs(miPlate.y - (arch.bhClearY - 0.35)) > 0.10
@@ -1683,9 +1684,9 @@
                         const minPlateCenterZ = arch.bhStart + plateHalfDepth;
                         const maxPlateCenterZ = arch.bhEnd - plateHalfDepth;
                         if (solvedPlate.z < minPlateCenterZ - 0.005) {
-                            speakerZ += minPlateCenterZ - solvedPlate.z;
+                            speakerZ += (minPlateCenterZ - solvedPlate.z) * 0.9;
                         } else if (solvedPlate.z > maxPlateCenterZ + 0.005) {
-                            speakerZ -= solvedPlate.z - maxPlateCenterZ;
+                            speakerZ -= (solvedPlate.z - maxPlateCenterZ) * 0.9;
                         } else {
                             break;
                         }
