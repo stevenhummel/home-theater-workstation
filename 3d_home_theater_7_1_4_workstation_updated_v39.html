@@ -4463,7 +4463,8 @@
                 const z=aaMean(ids,id=>aaBracket(id)?.z);
                 const edgeOffset=front?edgeZ-z:z-edgeZ;
                 const edgeText=aaFmt(edgeOffset)+(edgeOffset>=0?(front?' forward of front bulkhead edge':' behind rear bulkhead edge'):(front?' behind front bulkhead edge':' forward of rear bulkhead edge'));
-                return aaRow(label,'Bracket centers '+aaFmt(z)+' into the room from the front wall; '+aaFmt(a.x-b.x)+' between left/right bracket centers; '+edgeText+'. Bracket center '+aaBracketAff(ids)+'. Speaker cabinet base '+aaAff(ids,'base')+'; tweeter center '+aaAff(ids,'tweeter')+'. Horizontal HTM-200SE2; Mount-It! MI-SB03 compact/no-extension, center-rear speaker attachment.');
+                const wallOffset=(state.roomW/2+aaBracket(ids[0]).x+state.roomW/2-aaBracket(ids[1]).x)/2;
+                return aaRow(label,'Bracket centers '+aaFmt(z)+' into the room from the front wall; '+aaFmt(wallOffset)+' into the room from the left/right walls (respectively); '+aaFmt(a.x-b.x)+' between left/right bracket centers; '+edgeText+'. Bracket center '+aaBracketAff(ids)+'. Speaker cabinet base '+aaAff(ids,'base')+'; tweeter center '+aaAff(ids,'tweeter')+'. Horizontal HTM-200SE2; Mount-It! MI-SB03 compact/no-extension, center-rear speaker attachment.');
             };
             aaRows.push(aaAtmosRow('Front Atmos Speakers',['TFL','TFR'],tfl,tfr,arch.bhStart,true));
             aaRows.push(aaAtmosRow('Rear Atmos Speakers',['TRL','TRR'],trl,trr,arch.bhEnd,false));
