@@ -1652,21 +1652,43 @@
                     bracketType = 'Legacy Opt 3: Outboard C-Arm + Inboard Center-Rear Speaker Mount';
                     edgeDistNote = isFront ? 'Front vertical bulkhead face' : 'Rear vertical bulkhead face';
                 } else {
-                    // Option 2: preserve the methodology acoustic speaker datum.
-                    // Derive the MI-SB03 plate location from the measured mount vectors;
-                    // never move the speaker to make the hardware fit.
+                    // Option 2: retain the measured MI-SB03 vectors and solve the
+                    // speaker's vertical datum so the 5.5" plate sits against the
+                    // bulkhead underside. This is a small installation-height correction,
+                    // not a change to X/Z placement or the MLP aiming target.
                     anchorSurfaceY = arch.bhClearY;
                     speakerY = desiredY;
-                    const metrics = getAimedBoxMetrics(speakerX, speakerY, speakerZ, cab);
-                    const aimAxis = new THREE.Vector3(0, 0, 1).applyQuaternion(metrics.quaternion).normalize();
-                    poleTopZ = speakerZ + metrics.rearOffset.z + 0.55 * metrics.rearNormal.z - 2.75 * aimAxis.z;
+                    const targetPlateCenterY = arch.bhClearY - 0.35;
+                    let solvedMountMetrics = null;
+                    let solvedHolePattern = null;
+                    let solvedPivot = null;
+                    let solvedPlate = null;
+                    for (let i = 0; i < 16; i++) {
+                        const metrics = getAimedBoxMetrics(speakerX, speakerY, speakerZ, cab);
+                        const holePattern = new THREE.Vector3(speakerX, speakerY, speakerZ)
+                            .add(metrics.rearOffset)
+                            .addScaledVector(metrics.rearNormal, 0.55);
+                        const aimAxis = new THREE.Vector3(0, 0, 1)
+                            .applyQuaternion(metrics.quaternion).normalize();
+                        const pivot = holePattern.clone().addScaledVector(aimAxis, -2.75);
+                        const plate = pivot.clone().add(new THREE.Vector3(0, 3.0, 0));
+                        solvedMountMetrics = metrics;
+                        solvedHolePattern = holePattern;
+                        solvedPivot = pivot;
+                        solvedPlate = plate;
+                        const heightError = targetPlateCenterY - plate.y;
+                        if (Math.abs(heightError) < 0.005) break;
+                        speakerY += heightError;
+                    }
+                    poleTopZ = solvedPivot.z;
                     poleLen = 3.0;
-                    const estimatedPlateX = speakerX + metrics.rearOffset.x + 0.55 * metrics.rearNormal.x - 2.75 * aimAxis.x;
-                    const estimatedPlateZ = speakerZ + metrics.rearOffset.z + 0.55 * metrics.rearNormal.z - 2.75 * aimAxis.z;
+                    const estimatedPlateX = solvedPlate.x;
+                    const estimatedPlateZ = solvedPlate.z;
                     const distFrontEdge = estimatedPlateZ - bracketHalfFootprint - arch.bhStart;
                     const distRearEdge = arch.bhEnd - (estimatedPlateZ + bracketHalfFootprint);
                     const minEdgeDist = Math.min(distFrontEdge, distRearEdge);
-                    edgeDistNote = `Measured MI-SB03 plate edge ${minEdgeDist.toFixed(2)}" from ${distFrontEdge < distRearEdge ? 'front' : 'rear'} bulkhead edge (flush permitted)`;
+                    const mountHeightAdjustment = speakerY - desiredY;
+                    edgeDistNote = `Plate edge ${minEdgeDist.toFixed(2)}" from ${distFrontEdge < distRearEdge ? 'front' : 'rear'} bulkhead edge; speaker height correction ${mountHeightAdjustment >= 0 ? '+' : ''}${mountHeightAdjustment.toFixed(2)}"`;
                     bracketType = `Option 2: MI-SB03 measured 2.75" aim-axis pivot + 3.0" vertical plate (${edgeDistNote})`;
                 }
 
