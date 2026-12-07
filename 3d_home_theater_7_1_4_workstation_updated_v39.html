@@ -2007,12 +2007,14 @@
         function applyManualPlacementOverrides(layout,treatments){
  const o=state.manualOverrides||{};
  const apply=(item,base)=>{
-  const v=o[item.id]; if(!v)return;
-  ['x','y','z'].forEach(k=>{
-   if(v.locked===true){if(Number.isFinite(v[k]))item[k]=v[k];}
-   else if(v.offset&&Number.isFinite(v.offset[k]))item[k]=base[k]+v.offset[k];
-   else if(Number.isFinite(v[k]))item[k]=v[k]; // legacy saved/manual override compatibility
-  });
+  const v=o[item.id];
+  if(v){
+   ['x','y','z'].forEach(k=>{
+    if(v.locked===true){if(Number.isFinite(v[k]))item[k]=v[k];}
+    else if(v.offset&&Number.isFinite(v.offset[k]))item[k]=base[k]+v.offset[k];
+    else if(Number.isFinite(v[k]))item[k]=v[k]; // legacy saved/manual override compatibility
+   });
+  }
   if(item.group||item.dims){
    const dx=-item.x,dy=state.earY-item.y,dz=state.mlpZ-item.z;
    const horiz=Math.hypot(dx,dz);
@@ -2023,9 +2025,24 @@
    item.bottomY=item.y-(item.group==='Atmos'?getAimedBoxMetrics(item.x,item.y,item.z,item.dims).halfY:item.dims.h/2);
    if(item.group==='Atmos'){
     const m=getAimedBoxMetrics(item.x,item.y,item.z,item.dims);
-    item.mountRearPoint={x:item.x+m.rearOffset.x+m.rearNormal.x*0.55,y:item.y+m.rearOffset.y+m.rearNormal.y*0.55,z:item.z+m.rearOffset.z+m.rearNormal.z*0.55};
+    const rear=new THREE.Vector3(item.x,item.y,item.z).add(m.rearOffset).addScaledVector(m.rearNormal,0.55);
+    const axis=new THREE.Vector3(0,0,1).applyQuaternion(m.quaternion).normalize();
+    const pivot=state.atmosMountOpt===2?rear.clone().addScaledVector(axis,-2.75):null;
+    const plate=pivot?pivot.clone().add(new THREE.Vector3(0,3.0,0)):null;
+    item.mountRearPoint={x:rear.x,y:rear.y,z:rear.z};
+    item.mountPivotPoint=pivot?{x:pivot.x,y:pivot.y,z:pivot.z}:null;
+    item.mountPlatePoint=plate?{x:plate.x,y:plate.y,z:plate.z}:null;
+    item.mountHeightAdjustment=Number.isFinite(item.desiredY)?item.y-item.desiredY:0;
+    item.mountForeAftAdjustment=Number.isFinite(item.desiredZ)?item.z-item.desiredZ:0;
     item.mountRearNormal={x:m.rearNormal.x,y:m.rearNormal.y,z:m.rearNormal.z};
     item.mountHalfExtents={x:m.halfX,y:m.halfY,z:m.halfZ};
+    if(state.atmosMountOpt===2&&plate&&treatments&&treatments.arch){
+     const arch=treatments.arch;
+     const front=plate.z-2.75-arch.bhStart;
+     const rearClear=arch.bhEnd-(plate.z+2.75);
+     const edge=Math.min(front,rearClear);
+     item.edgeDistNote=`Plate edge ${edge.toFixed(2)}" from ${front<rearClear?'front':'rear'} bulkhead edge; Z correction ${item.mountForeAftAdjustment>=0?'+':''}${item.mountForeAftAdjustment.toFixed(2)}"; height correction ${item.mountHeightAdjustment>=0?'+':''}${item.mountHeightAdjustment.toFixed(2)}"`;
+    }
    }
   }
  };
