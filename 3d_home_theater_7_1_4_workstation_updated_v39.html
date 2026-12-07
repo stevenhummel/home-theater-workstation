@@ -1595,6 +1595,7 @@
                 let poleLen = 0;
                 let poleTopZ = desiredZ;
                 let mountHeightAdjustment = 0;
+                let mountForeAftAdjustment = 0;
                 let bracketType = '';
                 let edgeDistNote = '';
                 const bracketHalfFootprint = 2.75; // 5.5" physical flange
@@ -1653,39 +1654,50 @@
                     bracketType = 'Legacy Opt 3: Outboard C-Arm + Inboard Center-Rear Speaker Mount';
                     edgeDistNote = isFront ? 'Front vertical bulkhead face' : 'Rear vertical bulkhead face';
                 } else {
-                    // Option 2: retain the measured MI-SB03 vectors and solve the
-                    // speaker's vertical datum so the 5.5" plate sits against the
-                    // bulkhead underside. This is a small installation-height correction,
-                    // not a change to X/Z placement or the MLP aiming target.
+                    // Option 2: preserve the MLP aim vector while solving the speaker's
+                    // smallest fore/aft and vertical corrections needed to keep the complete
+                    // MI-SB03 plate and support hardware inside the bulkhead footprint.
+                    // The measured 2.75" aim-axis and 3.0" vertical transforms are not altered.
                     anchorSurfaceY = arch.bhClearY;
-                    speakerY = desiredY;
                     const targetPlateCenterY = arch.bhClearY - 0.35;
+                    const plateHalfDepth = 2.75; // provisional 5.5" plate envelope; verify actual MI-SB03 template
                     let solvedPivot = null;
                     let solvedPlate = null;
-                    for (let i = 0; i < 16; i++) {
-                        const metrics = getAimedBoxMetrics(speakerX, speakerY, speakerZ, cab);
-                        const holePattern = new THREE.Vector3(speakerX, speakerY, speakerZ)
-                            .add(metrics.rearOffset)
-                            .addScaledVector(metrics.rearNormal, 0.55);
-                        const aimAxis = new THREE.Vector3(0, 0, 1)
-                            .applyQuaternion(metrics.quaternion).normalize();
-                        const pivot = holePattern.clone().addScaledVector(aimAxis, -2.75);
-                        const plate = pivot.clone().add(new THREE.Vector3(0, 3.0, 0));
-                        solvedPivot = pivot;
-                        solvedPlate = plate;
-                        const heightError = targetPlateCenterY - plate.y;
-                        if (Math.abs(heightError) < 0.005) break;
-                        speakerY += heightError;
+                    for (let zPass = 0; zPass < 20; zPass++) {
+                        speakerY = desiredY;
+                        for (let yPass = 0; yPass < 16; yPass++) {
+                            const metrics = getAimedBoxMetrics(speakerX, speakerY, speakerZ, cab);
+                            const holePattern = new THREE.Vector3(speakerX, speakerY, speakerZ)
+                                .add(metrics.rearOffset)
+                                .addScaledVector(metrics.rearNormal, 0.55);
+                            const aimAxis = new THREE.Vector3(0, 0, 1)
+                                .applyQuaternion(metrics.quaternion).normalize();
+                            const pivot = holePattern.clone().addScaledVector(aimAxis, -2.75);
+                            const plate = pivot.clone().add(new THREE.Vector3(0, 3.0, 0));
+                            solvedPivot = pivot;
+                            solvedPlate = plate;
+                            const heightError = targetPlateCenterY - plate.y;
+                            if (Math.abs(heightError) < 0.005) break;
+                            speakerY += heightError;
+                        }
+                        const minPlateCenterZ = arch.bhStart + plateHalfDepth;
+                        const maxPlateCenterZ = arch.bhEnd - plateHalfDepth;
+                        if (solvedPlate.z < minPlateCenterZ - 0.005) {
+                            speakerZ += minPlateCenterZ - solvedPlate.z;
+                        } else if (solvedPlate.z > maxPlateCenterZ + 0.005) {
+                            speakerZ -= solvedPlate.z - maxPlateCenterZ;
+                        } else {
+                            break;
+                        }
                     }
+                    mountForeAftAdjustment = speakerZ - desiredZ;
+                    mountHeightAdjustment = speakerY - desiredY;
                     poleTopZ = solvedPivot.z;
                     poleLen = 3.0;
-                    const estimatedPlateX = solvedPlate.x;
-                    const estimatedPlateZ = solvedPlate.z;
-                    const distFrontEdge = estimatedPlateZ - bracketHalfFootprint - arch.bhStart;
-                    const distRearEdge = arch.bhEnd - (estimatedPlateZ + bracketHalfFootprint);
+                    const distFrontEdge = solvedPlate.z - plateHalfDepth - arch.bhStart;
+                    const distRearEdge = arch.bhEnd - (solvedPlate.z + plateHalfDepth);
                     const minEdgeDist = Math.min(distFrontEdge, distRearEdge);
-                    mountHeightAdjustment = speakerY - desiredY;
-                    edgeDistNote = `Plate edge ${minEdgeDist.toFixed(2)}" from ${distFrontEdge < distRearEdge ? 'front' : 'rear'} bulkhead edge; speaker height correction ${mountHeightAdjustment >= 0 ? '+' : ''}${mountHeightAdjustment.toFixed(2)}"`;
+                    edgeDistNote = `Plate edge ${minEdgeDist.toFixed(2)}" from ${distFrontEdge < distRearEdge ? 'front' : 'rear'} bulkhead edge; Z correction ${mountForeAftAdjustment >= 0 ? '+' : ''}${mountForeAftAdjustment.toFixed(2)}"; height correction ${mountHeightAdjustment >= 0 ? '+' : ''}${mountHeightAdjustment.toFixed(2)}"`;
                     bracketType = `Option 2: MI-SB03 measured 2.75" aim-axis pivot + 3.0" vertical plate (${edgeDistNote})`;
                 }
 
@@ -1727,6 +1739,7 @@
                     x: speakerX, y: speakerY, z: speakerZ,
                     tweeterY: speakerY, // HTM-200SE2 tweeter is 5.5" from the 11" cabinet base: vertical cabinet center.
                     mountHeightAdjustment,
+                    mountForeAftAdjustment,
                     desiredX: x, desiredY, desiredZ,
                     bottomY: speakerY - finalMetrics.halfY,
                     dims: cab,
