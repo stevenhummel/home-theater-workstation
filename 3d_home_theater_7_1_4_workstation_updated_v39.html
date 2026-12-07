@@ -1268,17 +1268,21 @@
                 // opposite the speaker aim axis; pivot -> ceiling-plate center is
                 // vertical +3.0". No generic rearward search or guessed pole offset.
                 segments = [[rearPad, miPivot, 0.55], [miPivot, miPlate, 0.25]];
+                const platePlaneMatches = Math.abs(miPlate.y - (arch.bhClearY - 0.35)) <= 0.10;
                 const clear = segmentClearsCabinet(rearPad, miPivot, 0.55) &&
                     segmentClearsBulkhead(rearPad, miPivot, 0.55) &&
                     segmentWithinBulkheadFootprint(rearPad, miPivot, 0.55) &&
-                    // The short vertical MI-SB03 neck terminates at the underside plate;
-                    // it is allowed to meet the soffit plane but may not penetrate above it.
-                    miPlate.y <= arch.bhClearY + 0.001 &&
+                    // Do not move the acoustic speaker datum to force a mount fit.
+                    // The measured plate center must naturally land on the modeled
+                    // underside plate plane; otherwise this configuration is HOLD.
+                    platePlaneMatches &&
                     segmentClearsCabinet(miPivot, miPlate, 0.25) &&
                     segmentWithinBulkheadFootprint(miPivot, miPlate, 0.25);
                 if (!clear) {
                     valid = false;
-                    reason = 'Measured MI-SB03 pivot/plate route fails cabinet, bulkhead or hardware-footprint clearance';
+                    reason = Math.abs(miPlate.y - (arch.bhClearY - 0.35)) > 0.10
+                        ? 'Measured MI-SB03 plate center does not align with the modeled bulkhead underside; acoustic speaker datum was preserved'
+                        : 'Measured MI-SB03 pivot/plate route fails cabinet, bulkhead or hardware-footprint clearance';
                 }
                 flange = { position: miPlate.clone(), width: 5.5, height: 0.7, depth: 5.5 };
             } else {
@@ -1648,19 +1652,14 @@
                     bracketType = 'Legacy Opt 3: Outboard C-Arm + Inboard Center-Rear Speaker Mount';
                     edgeDistNote = isFront ? 'Front vertical bulkhead face' : 'Rear vertical bulkhead face';
                 } else {
-                    // Option 2: retain the acoustic X/Z target and solve speaker height
-                    // from the measured MI-SB03 pivot-to-plate vertical offset. The
-                    // speaker-side hole pattern is represented by the center-rear adapter
-                    // datum used by getAtmosMountRouteGeometry().
+                    // Option 2: preserve the methodology acoustic speaker datum.
+                    // Derive the MI-SB03 plate location from the measured mount vectors;
+                    // never move the speaker to make the hardware fit.
                     anchorSurfaceY = arch.bhClearY;
-                    const flangeY = arch.bhClearY - 0.35;
-                    const aimMetrics = getAimedBoxMetrics(speakerX, 0, speakerZ, cab);
-                    const aimAxis = new THREE.Vector3(0, 0, 1).applyQuaternion(aimMetrics.quaternion).normalize();
-                    const attachmentOffset = aimMetrics.rearOffset.clone().addScaledVector(aimMetrics.rearNormal, 0.55);
-                    // PlateY = speakerY + attachmentOffsetY - 2.75*aimY + 3.0.
-                    speakerY = flangeY - 3.0 - attachmentOffset.y + 2.75 * aimAxis.y;
+                    speakerY = desiredY;
                     const metrics = getAimedBoxMetrics(speakerX, speakerY, speakerZ, cab);
-                    poleTopZ = speakerZ + metrics.rearOffset.z - 2.75 * aimAxis.z + 0.55 * metrics.rearNormal.z;
+                    const aimAxis = new THREE.Vector3(0, 0, 1).applyQuaternion(metrics.quaternion).normalize();
+                    poleTopZ = speakerZ + metrics.rearOffset.z + 0.55 * metrics.rearNormal.z - 2.75 * aimAxis.z;
                     poleLen = 3.0;
                     const estimatedPlateX = speakerX + metrics.rearOffset.x + 0.55 * metrics.rearNormal.x - 2.75 * aimAxis.x;
                     const estimatedPlateZ = speakerZ + metrics.rearOffset.z + 0.55 * metrics.rearNormal.z - 2.75 * aimAxis.z;
