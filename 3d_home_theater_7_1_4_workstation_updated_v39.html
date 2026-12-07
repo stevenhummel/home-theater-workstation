@@ -1674,6 +1674,8 @@
                     anchorSurfaceY = arch.bhClearY;
                     const targetPlateCenterY = arch.bhClearY - 0.35;
                     const plateHalfDepth = 2.75; // provisional 5.5" plate envelope; verify actual MI-SB03 template
+                    let solvedPivot = null;
+                    let solvedPlate = null;
                     const solveAtZ = candidateZ => {
                         let candidateY = desiredY;
                         let candidatePivot = null;
