@@ -4556,7 +4556,7 @@
                 });
                 const routeNote=' Route status (separate from dimensions): '+routeStates.join('; ')+'.';
                 const edgeOffset=front?edgeZ-z:z-edgeZ;
-                const edgeText=aaFmt(edgeOffset)+(edgeOffset>=0?(front?' behind front bulkhead edge':' forward of rear bulkhead edge'):(front?' forward of front bulkhead edge':' behind rear bulkhead edge'));
+                const edgeText=aaFmt(edgeOffset)+(edgeOffset>=0?(front?' forward of front bulkhead edge':' behind rear bulkhead edge'):(front?' behind front bulkhead edge':' forward of rear bulkhead edge'));
                 const wallOffset=(state.roomW/2+aaBracket(ids[0]).x+state.roomW/2-aaBracket(ids[1]).x)/2;
                 const datumLabel=ids.every(id=>recById[id]?.mountRouteValid===true)
                     ? 'Calculated ceiling-plate centers '
