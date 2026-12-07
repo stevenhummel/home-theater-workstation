@@ -1176,9 +1176,16 @@
         function getAtmosMountRouteGeometry(ch, arch) {
             const center = new THREE.Vector3(ch.x, ch.y, ch.z);
             const metrics = getAimedBoxMetrics(ch.x, ch.y, ch.z, ch.dims);
+            // MI-SB03 measured transform (Option 2): the speaker-side hole-pattern
+            // center is 2.75" toward the MLP from the pivot; the ceiling-plate
+            // center is directly above the pivot by 3.0". Keep the rear-pad point
+            // as the speaker-side hole-pattern datum used by the existing adapter.
             const rearPad = center.clone()
                 .add(metrics.rearOffset)
                 .addScaledVector(metrics.rearNormal, 0.55);
+            const miAimAxis = new THREE.Vector3(0, 0, 1).applyQuaternion(metrics.quaternion).normalize();
+            const miPivot = rearPad.clone().addScaledVector(miAimAxis, -2.75);
+            const miPlate = miPivot.clone().add(new THREE.Vector3(0, 3.0, 0));
             const radius = state.atmosMountOpt === 1 ? 0.68 : (state.atmosMountOpt === 2 ? 0.55 : 0.48);
             const sampleCount = (a, b, r) => Math.max(24, Math.ceil(a.distanceTo(b) / Math.max(0.12, r * 0.5)));
 
@@ -1244,49 +1251,33 @@
             let valid = true;
             let reason = '';
 
-            if (state.atmosMountOpt === 1 || state.atmosMountOpt === 2) {
-                const isSoffit = state.atmosMountOpt === 2;
-                const flangeY = isSoffit ? arch.bhClearY - 0.35 : state.ceilH - 0.4;
-                const poleEndY = flangeY - (isSoffit ? 0.35 : 0.4);
-                let escape = null;
-                let poleEnd = null;
-                let escapeDistance = 1.25;
-                while (escapeDistance <= 7.0) {
-                    escape = rearPad.clone().addScaledVector(metrics.rearNormal, escapeDistance);
-                    poleEnd = new THREE.Vector3(escape.x, poleEndY, escape.z);
-                    const testSegments = [
-                        [rearPad, escape, 0.48],
-                        [escape, poleEnd, isSoffit ? 0.55 : 0.68]
-                    ];
-                    const clear = testSegments.every(([a, b, r]) =>
-                        segmentClearsCabinet(a, b, r) &&
-                        segmentClearsBulkhead(a, b, r) &&
-                        (state.atmosMountOpt !== 2 || segmentWithinBulkheadFootprint(a, b, r))
-                    );
-                    // The complete 5.5" × 5.5" mounting plate must fit inside
-                    // the bulkhead plan footprint for BOTH ceiling and soffit options.
-                    const flangeFits =
-                        Math.abs(escape.x) + 2.75 <= arch.halfW + 0.001 &&
-                        escape.z - 2.75 >= arch.bhStart - 0.001 &&
-                        escape.z + 2.75 <= arch.bhEnd + 0.001;
-                    const option1FlangeClear = state.atmosMountOpt !== 1 || (
-                        Math.abs(escape.x) + 2.75 <= arch.halfW - 0.95 &&
-                        (ch.isFrontAtmos ? escape.z + 2.75 <= arch.bhStart - 0.95 : escape.z - 2.75 >= arch.bhEnd + 0.95)
-                    );
-                    if (clear && (state.atmosMountOpt !== 2 || flangeFits) && option1FlangeClear) {
-                        segments = testSegments;
-                        break;
-                    }
-                    escapeDistance += 0.5;
-                }
-                if (escapeDistance > 7.0) {
+            if (state.atmosMountOpt === 1) {
+                const flangeY = state.ceilH - 0.4;
+                const poleEnd = new THREE.Vector3(rearPad.x, flangeY - 0.4, rearPad.z);
+                const testSegments = [[rearPad, poleEnd, 0.68]];
+                const clear = testSegments.every(([a, b, r]) => segmentClearsCabinet(a, b, r) && segmentClearsBulkhead(a, b, r));
+                const flangeFits = Math.abs(rearPad.x) + 2.75 <= arch.halfW + 0.001 &&
+                    rearPad.z - 2.75 >= arch.bhStart - 0.001 && rearPad.z + 2.75 <= arch.bhEnd + 0.001;
+                const option1FlangeClear = Math.abs(rearPad.x) + 2.75 <= arch.halfW - 0.95 &&
+                    (ch.isFrontAtmos ? rearPad.z + 2.75 <= arch.bhStart - 0.95 : rearPad.z - 2.75 >= arch.bhEnd + 0.95);
+                if (clear && flangeFits && option1FlangeClear) segments = testSegments;
+                else { valid = false; reason = 'No collision-free Option 1 ceiling-drop route'; }
+                flange = { position: new THREE.Vector3(rearPad.x, flangeY, rearPad.z), width: 5.5, height: 0.8, depth: 5.5 };
+            } else if (state.atmosMountOpt === 2) {
+                // Actual measured MI-SB03 geometry: hole pattern -> pivot is 2.75"
+                // opposite the speaker aim axis; pivot -> ceiling-plate center is
+                // vertical +3.0". No generic rearward search or guessed pole offset.
+                segments = [[rearPad, miPivot, 0.55], [miPivot, miPlate, 0.55]];
+                const clear = segments.every(([a, b, r]) =>
+                    segmentClearsCabinet(a, b, r) &&
+                    segmentClearsBulkhead(a, b, r) &&
+                    segmentWithinBulkheadFootprint(a, b, r)
+                );
+                if (!clear) {
                     valid = false;
-                    reason = 'No collision-free center-rear route with every mounting component and the complete flange inside the bulkhead footprint';
+                    reason = 'Measured MI-SB03 pivot/plate route fails cabinet, bulkhead or hardware-footprint clearance';
                 }
-                flange = {
-                    position: escape ? new THREE.Vector3(escape.x, flangeY, escape.z) : new THREE.Vector3(ch.x, flangeY, ch.z),
-                    width: 5.5, height: isSoffit ? 0.7 : 0.8, depth: 5.5
-                };
+                flange = { position: miPlate.clone(), width: 5.5, height: 0.7, depth: 5.5 };
             } else {
                 // Legacy Option 3: C-style bulkhead-face support (not exposed in current UI).
                 // The upper arm first projects 4.5" away from the bulkhead, then
@@ -1654,49 +1645,27 @@
                     bracketType = 'Legacy Opt 3: Outboard C-Arm + Inboard Center-Rear Speaker Mount';
                     edgeDistNote = isFront ? 'Front vertical bulkhead face' : 'Rear vertical bulkhead face';
                 } else {
-                    // Soffit bracket: solve for the actual center-rear attachment point,
-                    // not the cabinet center, so the complete 5.5" flange remains on the
-                    // solid bulkhead underside with zero edge clearance; flush is permitted.
+                    // Option 2: retain the acoustic X/Z target and solve speaker height
+                    // from the measured MI-SB03 pivot-to-plate vertical offset. The
+                    // speaker-side hole pattern is represented by the center-rear adapter
+                    // datum used by getAtmosMountRouteGeometry().
                     anchorSurfaceY = arch.bhClearY;
-                    speakerY = arch.bhClearY - 1.5 - cab.h / 2;
-                    // Target the actual soffit flange/pole axis, including the 0.55" rear
-                    // plate and 1.25" standoff. The flange's 5.5" footprint must stay at
-                    // least 1" inside the bulkhead perimeter.
-                    const rearHardwareOffset = 0.55 + 1.25;
-                    const option2EdgeClearance = 0.0; // Flush flange edge permitted.
-                    const minMountX = -halfW + bracketHalfFootprint + option2EdgeClearance;
-                    const maxMountX = halfW - bracketHalfFootprint - option2EdgeClearance;
-                    const minMountZ = arch.bhStart + bracketHalfFootprint + option2EdgeClearance;
-                    const maxMountZ = arch.bhEnd - bracketHalfFootprint - option2EdgeClearance;
-                    let metrics = getAimedBoxMetrics(speakerX, speakerY, speakerZ, cab);
-                    let targetMountX = clampValue(x + metrics.rearOffset.x + metrics.rearNormal.x * rearHardwareOffset, minMountX, maxMountX);
-                    let targetMountZ = clampValue(desiredZ + metrics.rearOffset.z + metrics.rearNormal.z * rearHardwareOffset, minMountZ, maxMountZ);
-                    for (let i = 0; i < 48; i++) {
-                        metrics = getAimedBoxMetrics(speakerX, speakerY, speakerZ, cab);
-                        const nextSpeakerX = targetMountX - metrics.rearOffset.x - metrics.rearNormal.x * rearHardwareOffset;
-                        const nextSpeakerZ = targetMountZ - metrics.rearOffset.z - metrics.rearNormal.z * rearHardwareOffset;
-                        const nextMetrics = getAimedBoxMetrics(nextSpeakerX, speakerY, nextSpeakerZ, cab);
-                        const cabinetClearY = arch.bhClearY - 1.5 - nextMetrics.halfY;
-                        const mountClearY = arch.bhClearY - 0.48 - (nextMetrics.rearOffset.y + nextMetrics.rearNormal.y * rearHardwareOffset);
-                        const nextSpeakerY = Math.min(cabinetClearY, mountClearY);
-                        const delta = Math.max(Math.abs(nextSpeakerX - speakerX), Math.abs(nextSpeakerZ - speakerZ), Math.abs(nextSpeakerY - speakerY));
-                        speakerX = nextSpeakerX;
-                        speakerZ = nextSpeakerZ;
-                        speakerY = nextSpeakerY;
-                        if (delta < 0.001) break;
-                    }
-                    // Keep the soffit mount axis clamped to the bulkhead underside footprint.
-                    // The speaker cabinet is solved relative to that fixed bracket datum;
-                    // its aim is recalculated independently toward the MLP.
-                    metrics = getAimedBoxMetrics(speakerX, speakerY, speakerZ, cab);
-                    const poleAxisZ = speakerZ + metrics.rearOffset.z + metrics.rearNormal.z * rearHardwareOffset;
-                    poleTopZ = poleAxisZ;
-                    poleLen = Math.max(0, anchorSurfaceY - (speakerY + metrics.halfY));
-                    const distFrontEdge = (poleTopZ - bracketHalfFootprint) - arch.bhStart;
-                    const distRearEdge = arch.bhEnd - (poleTopZ + bracketHalfFootprint);
+                    const flangeY = arch.bhClearY - 0.35;
+                    const aimMetrics = getAimedBoxMetrics(speakerX, 0, speakerZ, cab);
+                    const aimAxis = new THREE.Vector3(0, 0, 1).applyQuaternion(aimMetrics.quaternion).normalize();
+                    const attachmentOffset = aimMetrics.rearOffset.clone().addScaledVector(aimMetrics.rearNormal, 0.55);
+                    // PlateY = speakerY + attachmentOffsetY - 2.75*aimY + 3.0.
+                    speakerY = flangeY - 3.0 - attachmentOffset.y + 2.75 * aimAxis.y;
+                    const metrics = getAimedBoxMetrics(speakerX, speakerY, speakerZ, cab);
+                    poleTopZ = speakerZ + metrics.rearOffset.z - 2.75 * aimAxis.z + 0.55 * metrics.rearNormal.z;
+                    poleLen = 3.0;
+                    const estimatedPlateX = speakerX + metrics.rearOffset.x + 0.55 * metrics.rearNormal.x - 2.75 * aimAxis.x;
+                    const estimatedPlateZ = speakerZ + metrics.rearOffset.z + 0.55 * metrics.rearNormal.z - 2.75 * aimAxis.z;
+                    const distFrontEdge = estimatedPlateZ - bracketHalfFootprint - arch.bhStart;
+                    const distRearEdge = arch.bhEnd - (estimatedPlateZ + bracketHalfFootprint);
                     const minEdgeDist = Math.min(distFrontEdge, distRearEdge);
-                    edgeDistNote = `Flange edge ${minEdgeDist.toFixed(2)}" from ${distFrontEdge < distRearEdge ? 'front' : 'rear'} bulkhead edge (≥0.0"; flush permitted)`;
-                    bracketType = `Option 2: Soffit Swivel Bracket + Center-Rear Drop (${edgeDistNote})`;
+                    edgeDistNote = `Measured MI-SB03 plate edge ${minEdgeDist.toFixed(2)}" from ${distFrontEdge < distRearEdge ? 'front' : 'rear'} bulkhead edge (flush permitted)`;
+                    bracketType = `Option 2: MI-SB03 measured 2.75" aim-axis pivot + 3.0" vertical plate (${edgeDistNote})`;
                 }
 
                 const finalMetrics = getAimedBoxMetrics(speakerX, speakerY, speakerZ, cab);
@@ -4465,10 +4434,11 @@
                 const edgeText=aaFmt(edgeOffset)+(edgeOffset>=0?(front?' forward of front bulkhead edge':' behind rear bulkhead edge'):(front?' behind front bulkhead edge':' forward of rear bulkhead edge'));
                 const wallOffset=(state.roomW/2+aaBracket(ids[0]).x+state.roomW/2-aaBracket(ids[1]).x)/2;
                 // The 0.70×A grid targets the overhead acoustic/tweeter datum, not the ceiling flange.
-                // The assumed speaker-side insert offset is a separate provisional transform:
-                // 3.0" horizontally toward the live MLP and 4.0" vertically above the acoustic datum.
-                // Do not conflate this insert estimate with the ceiling-plate center; the MI-SB03
-                // pivot-to-plate / pivot-to-insert vectors still require measured orientation.
+                // The 2.75" hole-pattern-to-pivot vector along the aimed axis and
+                // 3.0" vertical pivot-to-plate vector are measured MI-SB03 geometry and
+                // are implemented in the live mount solver. The separate 3.0" / 4.0"
+                // insert-to-tweeter estimate below remains provisional and is not used
+                // to derive the ceiling-plate center.
                 const mountOffsetTowardMlp=3.0, mountOffsetAboveDatum=4.0;
                 const insertPoints=ids.map(id=>{
                     const ch=aaSpeaker(id);
