@@ -512,18 +512,36 @@
                 <div id="rationaleCardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
             </section>
 
+            <!-- METHODOLOGY / GEOMETRY AUDIT — separates acoustic targets from installation datums -->
+            <section id="methodologyAuditPanel" class="bg-[#11161f] border border-amber-500/30 rounded-2xl p-5 shadow-xl space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <h2 class="text-sm font-bold tracking-wider uppercase text-white">Methodology & Geometry Audit</h2>
+                    <span class="text-[10px] font-mono px-2 py-1 rounded bg-amber-500/10 border border-amber-500/30 text-amber-200">Acoustic targets ≠ drilling coordinates</span>
+                </div>
+                <div id="methodologyAuditLive" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-300">
+                    <p>Live audit values populate from the selected methodology and current room geometry.</p>
+                </div>
+                <div class="text-[11px] leading-relaxed text-slate-400 space-y-1">
+                    <p><b class="text-slate-200">Bed layer:</b> Adaptive Expert 80/10/10 remains the selected hybrid bed-layer optimizer. The live optimized coordinates—not rounded reference angles or prior chat estimates—are authoritative.</p>
+                    <p><b class="text-slate-200">Atmos:</b> HTG / Theater at Home uses 0.70 × A independently for forward/rear and lateral offsets. With Option 2, A is currently modeled from the seated ear to the bulkhead underside. The resulting 56.7-inch value, when applicable, is an acoustic-grid lateral target—not a ceiling-plate span.</p>
+                    <p><b class="text-slate-200">Speaker orientation:</b> Dave F.'s guidance is recorded as tweeters toward the rear wall for vertical surrounds and toward the ceiling for horizontal Atmos speakers when prioritizing spaciousness. The horizontal HTM-200SE2 tweeter-to-cabinet/mount offset is not yet physically verified; Atmos tweeter AFF and aiming-angle outputs remain provisional until that datum is measured.</p>
+                    <p><b class="text-slate-200">Mounting:</b> MI-SB03's 2.75-inch pivot-to-speaker-hole-pattern and 3-inch vertical pivot-to-plate relationships are retained. The 0.55-inch rear-normal attachment offset and upper-plate footprint are provisional. Route clearance is not proof of verified hole locations, backing, joist engagement, or fastener suitability.</p>
+                    <p><b class="text-slate-200">Release rule:</b> No Atmos drilling coordinates are approved while any speaker-side attachment datum, upper-plate template, or full hardware containment check remains unverified or on HOLD. Do not substitute a plausible plate span for the acoustic target.</p>
+                </div>
+            </section>
+
             <!-- AUDIO ADVICE-STYLE LIVE INSTALLATION ATTACHMENT -->
             <section id="audioAdviceInstallationAttachment" class="bg-[#11161f] border border-cyan-500/30 rounded-2xl p-5 shadow-xl space-y-3">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <h2 class="text-sm font-bold tracking-wider uppercase text-white">Audio Installation Set-Out Sheet</h2>
-                        <p class="text-xs text-slate-400">Contractor-facing bracket-center measurements with cabinet-base and tweeter references. Automatically recalculates for the selected methodology and current room, mount and speaker settings.</p>
+                        <p class="text-xs text-slate-400">Live contractor set-out dimensions derived from the selected methodology. Acoustic targets, calculated mount centers, provisional datums and physical drilling requirements are reported separately.</p>
                     </div>
                     <span id="audioAdviceSelectedModel" class="text-[10px] font-mono px-2 py-1 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">Selected model</span>
                     <div class="flex flex-wrap gap-x-4 gap-y-1 text-[10px] mt-2"><span style="color:#3b82f6">● Front L/R</span><span style="color:#22d3ee">● Center</span><span style="color:#a78bfa">● Side surrounds</span><span style="color:#c084fc">● Rear surrounds</span><span style="color:#34d399">● Atmos</span></div>
                 </div>
                 <div id="audioAdviceInstallationTable" class="overflow-x-auto text-xs"></div>
-                <p class="text-[10px] text-slate-500">All set-out distances and pair spacings reference modeled mounting-bracket centers. AFF = above finished floor. Wall-plate datums marked provisional and Atmos flange/hole positions require transfer from the actual assembled hardware; this sheet is a live layout schedule, not a substitute for physical mount-template verification.</p>
+                <p class="text-[10px] text-slate-500">Bed-layer wall offsets and pair spacings reference modeled bracket/support datums; these are not necessarily physical fixing-hole centers. Atmos measurements reference calculated ceiling-plate centers, not tweeter centers. AFF = above finished floor. Provisional speaker/mount transforms, physical plate-hole locations, backing, joist engagement and fasteners require on-site verification before drilling.</p>
             </section>
 
             <!-- LIVE SPEAKER / MOUNT COORDINATE CHART -->
@@ -1750,7 +1768,7 @@
                     id, name, group: 'Atmos',
                     model: 'Ascend HTM-200SE2',
                     x: speakerX, y: speakerY, z: speakerZ,
-                    tweeterY: speakerY, // HTM-200SE2 tweeter is 5.5" from the 11" cabinet base: vertical cabinet center.
+                    tweeterY: speakerY, // PROVISIONAL acoustic proxy only: horizontal tweeter-toward-ceiling offset is not physically verified; do not release as measured tweeter AFF.
                     mountHeightAdjustment,
                     mountForeAftAdjustment,
                     desiredX: x, desiredY, desiredZ,
@@ -4561,10 +4579,20 @@
                 const datumLabel=ids.every(id=>recById[id]?.mountRouteValid===true)
                     ? 'Calculated ceiling-plate centers '
                     : 'Proposed ceiling-plate centers (diagnostic only; NOT approved for drilling) ';
-                return aaRow(label,datumLabel+aaFmt(z)+' into the room from the front wall; '+aaFmt(wallOffset)+' into the room from the left/right walls (respectively); '+aaFmt(a.x-b.x)+' between left/right ceiling-plate centers; '+edgeText+'. Ceiling-plate center '+aaBracketAff(ids)+'. Speaker cabinet base '+aaAff(ids,'base')+'; tweeter center '+aaAff(ids,'tweeter')+'.'+routeNote+' MI-SB03 geometry used by the live solver: speaker-side hole-pattern center is 2.75" toward the MLP from the pivot; ceiling-plate center is 3.0" vertically above the pivot. Physical ceiling-plate hole locations, backing, joist engagement and fasteners must still be verified against the actual mount template before drilling.');
+                return aaRow(label,datumLabel+aaFmt(z)+' into the room from the front wall; '+aaFmt(wallOffset)+' into the room from the left/right walls (respectively); '+aaFmt(a.x-b.x)+' between left/right ceiling-plate centers; '+edgeText+'. Ceiling-plate center '+aaBracketAff(ids)+'. Speaker cabinet base '+aaAff(ids,'base')+'; tweeter center HOLD — horizontal HTM-200SE2 tweeter-to-cabinet/mount offset and ceiling-facing orientation datum not physically verified. The current Atmos acoustic-center height/aim is a provisional cabinet-center proxy, not a measured tweeter coordinate.'+routeNote+' MI-SB03 geometry used by the live solver: speaker-side hole-pattern center is 2.75" toward the MLP from the pivot; ceiling-plate center is 3.0" vertically above the pivot. The 0.55" rear-normal attachment datum and provisional plate envelope also require physical verification. Transfer actual ceiling-plate holes, verify backing, joist engagement and fasteners before drilling.');
             };
             aaRows.push(aaAtmosRow('Front Atmos Speakers',['TFL','TFR'],tfl,tfr,arch.bhStart,true));
             aaRows.push(aaAtmosRow('Rear Atmos Speakers',['TRL','TRR'],trl,trr,arch.bhEnd,false));
+            const auditHost=document.getElementById('methodologyAuditLive');
+            if(auditHost){
+                const planeY=state.atmosMountOpt===2?arch.bhClearY:state.ceilH;
+                const A=Math.max(0,planeY-state.earY);
+                const grid=0.70*A;
+                const hybridActive=state.standard==='hybrid';
+                auditHost.innerHTML=
+                    '<div class="rounded-lg border border-slate-700 bg-slate-900/60 p-3 space-y-1"><b class="text-slate-100">Selected methodology</b><div>'+STANDARDS[state.standard].fullTitle+'</div><div class="text-slate-400">Bed layer: '+(hybridActive?'Adaptive Expert 80/10/10':'selected preset bed-layer rules')+'</div><div class="text-slate-400">Atmos: '+(hybridActive?'HTG / Theater at Home 0.70 × A':'selected preset Atmos rules')+'</div></div>'+
+                    '<div class="rounded-lg border border-slate-700 bg-slate-900/60 p-3 space-y-1"><b class="text-slate-100">Live Atmos acoustic-grid reference</b><div>A = '+aaFmt(A)+' (speaker plane '+aaFmt(planeY)+' AFF − ear '+aaFmt(state.earY)+' AFF)</div><div>0.70 × A = '+aaFmt(grid)+' per axis</div><div>Nominal left/right acoustic-grid span = '+aaFmt(2*grid)+'</div><div class="text-amber-200">This is not a plate-spacing instruction. Mount transforms and verified tweeter coordinates are separate.</div></div>';
+            }
             const aaHost=document.getElementById('audioAdviceInstallationTable');
             if(aaHost) aaHost.innerHTML='<table class="w-full min-w-[760px] border-collapse"><thead><tr class="text-slate-400 border-b border-slate-700"><th class="p-2 text-left">Speaker group</th><th class="p-2 text-left">Live installation measurements</th></tr></thead><tbody>'+aaRows.join('')+'</tbody></table>';
             const aaModel=document.getElementById('audioAdviceSelectedModel');
