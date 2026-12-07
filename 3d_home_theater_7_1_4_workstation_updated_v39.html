@@ -1594,6 +1594,7 @@
                 let speakerY = desiredY;
                 let poleLen = 0;
                 let poleTopZ = desiredZ;
+                let mountHeightAdjustment = 0;
                 let bracketType = '';
                 let edgeDistNote = '';
                 const bracketHalfFootprint = 2.75; // 5.5" physical flange
@@ -1687,7 +1688,7 @@
                     const distFrontEdge = estimatedPlateZ - bracketHalfFootprint - arch.bhStart;
                     const distRearEdge = arch.bhEnd - (estimatedPlateZ + bracketHalfFootprint);
                     const minEdgeDist = Math.min(distFrontEdge, distRearEdge);
-                    const mountHeightAdjustment = speakerY - desiredY;
+                    mountHeightAdjustment = speakerY - desiredY;
                     edgeDistNote = `Plate edge ${minEdgeDist.toFixed(2)}" from ${distFrontEdge < distRearEdge ? 'front' : 'rear'} bulkhead edge; speaker height correction ${mountHeightAdjustment >= 0 ? '+' : ''}${mountHeightAdjustment.toFixed(2)}"`;
                     bracketType = `Option 2: MI-SB03 measured 2.75" aim-axis pivot + 3.0" vertical plate (${edgeDistNote})`;
                 }
@@ -1725,6 +1726,7 @@
                     model: 'Ascend HTM-200SE2',
                     x: speakerX, y: speakerY, z: speakerZ,
                     tweeterY: speakerY, // HTM-200SE2 tweeter is 5.5" from the 11" cabinet base: vertical cabinet center.
+                    mountHeightAdjustment,
                     desiredX: x, desiredY, desiredZ,
                     bottomY: speakerY - finalMetrics.halfY,
                     dims: cab,
