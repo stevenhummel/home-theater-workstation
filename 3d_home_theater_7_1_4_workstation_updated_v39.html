@@ -4484,8 +4484,10 @@
                     ? Math.abs(insertPoints[0].x-insertPoints[1].x) : NaN;
                 const acousticTargetZ=aaMean(ids,id=>{const ch=aaSpeaker(id);return ch&&(Number.isFinite(ch.desiredZ)?ch.desiredZ:ch.z);});
                 const insertTargetZ=aaMean(insertPoints.map(p=>p?.z),v=>v);
+                const insertTargetY=aaMean(ids,id=>{const ch=aaSpeaker(id);return ch?(Number.isFinite(ch.tweeterY)?ch.tweeterY:ch.y)+mountOffsetAboveDatum:NaN;});
+                const uses070Grid=['hybrid','gurus','tah'].includes(state.standard);
                 const targetNote=insertPoints.every(Boolean)
-                    ? ' 0.70×A acoustic-grid target Z '+aaFmt(acousticTargetZ)+' from front wall; assumed speaker-side insert center '+aaFmt(insertTargetZ)+' from front wall and '+aaFmt(insertWallOffset)+' from left/right walls (respectively), '+aaFmt(insertSeparation)+' apart; assumed insert is 3.0" horizontally toward MLP and 4.0" above acoustic datum. PROVISIONAL — not the ceiling-bracket center.'
+                    ? ' '+(uses070Grid?'0.70×A':'selected-methodology')+' acoustic-grid target Z '+aaFmt(acousticTargetZ)+' from front wall; assumed speaker-side insert center '+aaFmt(insertTargetZ)+' from front wall, '+aaFmt(insertWallOffset)+' from left/right walls (respectively), '+aaFmt(insertSeparation)+' apart, and '+aaFmt(insertTargetY)+' AFF; assumed insert is '+mountOffsetTowardMlp.toFixed(1)+'" horizontally toward MLP and '+mountOffsetAboveDatum.toFixed(1)+'" above tweeter/acoustic datum. PROVISIONAL — not the ceiling-bracket center.'
                     : '';
                 return aaRow(label,'Bracket centers '+aaFmt(z)+' into the room from the front wall; '+aaFmt(wallOffset)+' into the room from the left/right walls (respectively); '+aaFmt(a.x-b.x)+' between left/right bracket centers; '+edgeText+'. Bracket center '+aaBracketAff(ids)+'. Speaker cabinet base '+aaAff(ids,'base')+'; tweeter center '+aaAff(ids,'tweeter')+'.'+targetNote+' Horizontal HTM-200SE2; Mount-It! MI-SB03 compact/no-extension, center-rear speaker attachment.');
             };
