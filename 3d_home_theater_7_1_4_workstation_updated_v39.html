@@ -1660,8 +1660,6 @@
                     anchorSurfaceY = arch.bhClearY;
                     speakerY = desiredY;
                     const targetPlateCenterY = arch.bhClearY - 0.35;
-                    let solvedMountMetrics = null;
-                    let solvedHolePattern = null;
                     let solvedPivot = null;
                     let solvedPlate = null;
                     for (let i = 0; i < 16; i++) {
@@ -1673,8 +1671,6 @@
                             .applyQuaternion(metrics.quaternion).normalize();
                         const pivot = holePattern.clone().addScaledVector(aimAxis, -2.75);
                         const plate = pivot.clone().add(new THREE.Vector3(0, 3.0, 0));
-                        solvedMountMetrics = metrics;
-                        solvedHolePattern = holePattern;
                         solvedPivot = pivot;
                         solvedPlate = plate;
                         const heightError = targetPlateCenterY - plate.y;
@@ -1695,6 +1691,10 @@
 
                 const finalMetrics = getAimedBoxMetrics(speakerX, speakerY, speakerZ, cab);
                 const rearPoint = new THREE.Vector3(speakerX, speakerY, speakerZ).add(finalMetrics.rearOffset);
+                if (state.atmosMountOpt === 2) rearPoint.addScaledVector(finalMetrics.rearNormal, 0.55);
+                const atmosAimAxis = new THREE.Vector3(0, 0, 1).applyQuaternion(finalMetrics.quaternion).normalize();
+                const mountPivotPoint = state.atmosMountOpt === 2 ? rearPoint.clone().addScaledVector(atmosAimAxis, -2.75) : null;
+                const mountPlatePoint = mountPivotPoint ? mountPivotPoint.clone().add(new THREE.Vector3(0, 3.0, 0)) : null;
                 // Record physical room-boundary feasibility as part of the speaker data.
                 // Some extreme depth/MLP combinations leave no usable volume behind the
                 // fixed bulkhead; flag those configurations instead of silently presenting
@@ -1736,6 +1736,8 @@
                     mountFaceZ: state.atmosMountOpt === 2 ? (isFront ? arch.bhStart : arch.bhEnd) : null,
                     isFrontAtmos: isFront,
                     mountRearPoint: { x: rearPoint.x, y: rearPoint.y, z: rearPoint.z },
+                    mountPivotPoint: mountPivotPoint ? { x: mountPivotPoint.x, y: mountPivotPoint.y, z: mountPivotPoint.z } : null,
+                    mountPlatePoint: mountPlatePoint ? { x: mountPlatePoint.x, y: mountPlatePoint.y, z: mountPlatePoint.z } : null,
                     mountRearNormal: { x: finalMetrics.rearNormal.x, y: finalMetrics.rearNormal.y, z: finalMetrics.rearNormal.z },
                     mountHalfExtents: { x: finalMetrics.halfX, y: finalMetrics.halfY, z: finalMetrics.halfZ },
                     roomEdgeClearances,
