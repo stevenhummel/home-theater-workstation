@@ -1267,12 +1267,15 @@
                 // Actual measured MI-SB03 geometry: hole pattern -> pivot is 2.75"
                 // opposite the speaker aim axis; pivot -> ceiling-plate center is
                 // vertical +3.0". No generic rearward search or guessed pole offset.
-                segments = [[rearPad, miPivot, 0.55], [miPivot, miPlate, 0.55]];
-                const clear = segments.every(([a, b, r]) =>
-                    segmentClearsCabinet(a, b, r) &&
-                    segmentClearsBulkhead(a, b, r) &&
-                    segmentWithinBulkheadFootprint(a, b, r)
-                );
+                segments = [[rearPad, miPivot, 0.55], [miPivot, miPlate, 0.25]];
+                const clear = segmentClearsCabinet(rearPad, miPivot, 0.55) &&
+                    segmentClearsBulkhead(rearPad, miPivot, 0.55) &&
+                    segmentWithinBulkheadFootprint(rearPad, miPivot, 0.55) &&
+                    // The short vertical MI-SB03 neck terminates at the underside plate;
+                    // it is allowed to meet the soffit plane but may not penetrate above it.
+                    miPlate.y <= arch.bhClearY + 0.001 &&
+                    segmentClearsCabinet(miPivot, miPlate, 0.25) &&
+                    segmentWithinBulkheadFootprint(miPivot, miPlate, 0.25);
                 if (!clear) {
                     valid = false;
                     reason = 'Measured MI-SB03 pivot/plate route fails cabinet, bulkhead or hardware-footprint clearance';
