@@ -1190,10 +1190,10 @@
             const radius = state.atmosMountOpt === 1 ? 0.68 : (state.atmosMountOpt === 2 ? 0.55 : 0.48);
             const sampleCount = (a, b, r) => Math.max(24, Math.ceil(a.distanceTo(b) / Math.max(0.12, r * 0.5)));
 
-            const segmentClearsCabinet = (a, b, r) => {
+            const segmentClearsCabinet = (a, b, r, allowAttachedStart = false) => {
                 const inverseQ = metrics.quaternion.clone().invert();
                 const n = sampleCount(a, b, r);
-                for (let i = 0; i <= n; i++) {
+                for (let i = allowAttachedStart ? 1 : 0; i <= n; i++) {
                     const point = a.clone().lerp(b, i / n).sub(center).applyQuaternion(inverseQ);
                     if (Math.abs(point.x) < ch.dims.w / 2 + r &&
                         Math.abs(point.y) < ch.dims.h / 2 + r &&
@@ -1270,21 +1270,31 @@
                 // vertical +3.0". No generic rearward search or guessed pole offset.
                 segments = [[rearPad, miPivot, 0.55], [miPivot, miPlate, 0.25]];
                 const platePlaneMatches = Math.abs(miPlate.y - (arch.bhClearY - 0.35)) <= 0.10;
-                const clear = segmentClearsCabinet(rearPad, miPivot, 0.55) &&
-                    segmentClearsBulkhead(rearPad, miPivot, 0.55) &&
-                    segmentWithinBulkheadFootprint(rearPad, miPivot, 0.55) &&
-                    // Do not move the acoustic speaker datum to force a mount fit.
-                    // The measured plate center must naturally land on the modeled
-                    // underside plate plane; otherwise this configuration is HOLD.
-                    platePlaneMatches &&
-                    segmentClearsCabinet(miPivot, miPlate, 0.25) &&
-                    segmentWithinBulkheadFootprint(miPivot, miPlate, 0.25) &&
-                    horizontalAdapterWithinBulkhead();
-                if (!clear) {
+                // The first point is the intentional speaker-to-mount attachment datum.
+                // Allow contact at that interface; test every subsequent swept-envelope
+                // sample normally so a rod that continues into the cabinet still fails.
+                const option2Checks = {
+                    speakerAttachmentAndRodClearance: segmentClearsCabinet(rearPad, miPivot, 0.55, true),
+                    speakerToPivotBulkheadClearance: segmentClearsBulkhead(rearPad, miPivot, 0.55),
+                    speakerToPivotBulkheadFootprint: segmentWithinBulkheadFootprint(rearPad, miPivot, 0.55),
+                    plateUndersideAlignment: platePlaneMatches,
+                    pivotToPlateCabinetClearance: segmentClearsCabinet(miPivot, miPlate, 0.25),
+                    pivotToPlateBulkheadFootprint: segmentWithinBulkheadFootprint(miPivot, miPlate, 0.25),
+                    horizontalAdapterBulkheadFootprint: horizontalAdapterWithinBulkhead()
+                };
+                const failedOption2Check = Object.entries(option2Checks).find(([, pass]) => !pass);
+                if (failedOption2Check) {
                     valid = false;
-                    reason = Math.abs(miPlate.y - (arch.bhClearY - 0.35)) > 0.10
-                        ? 'Measured MI-SB03 plate center does not align with the modeled bulkhead underside; acoustic speaker datum was preserved'
-                        : 'Measured MI-SB03 pivot/plate route fails cabinet, bulkhead or hardware-footprint clearance';
+                    const messages = {
+                        speakerAttachmentAndRodClearance: 'Speaker attachment / rear support rod intersects the cabinet envelope beyond its intentional attachment point',
+                        speakerToPivotBulkheadClearance: 'Speaker-to-pivot support hardware intersects the solid bulkhead volume',
+                        speakerToPivotBulkheadFootprint: 'Speaker-to-pivot support hardware extends outside the bulkhead footprint',
+                        plateUndersideAlignment: 'MI-SB03 ceiling-plate center does not align with the modeled bulkhead underside plane',
+                        pivotToPlateCabinetClearance: 'Pivot-to-plate hardware intersects the speaker cabinet envelope',
+                        pivotToPlateBulkheadFootprint: 'Pivot-to-plate hardware extends outside the bulkhead footprint',
+                        horizontalAdapterBulkheadFootprint: 'Horizontal speaker adapter extends outside the bulkhead footprint'
+                    };
+                    reason = messages[failedOption2Check[0]];
                 }
                 flange = { position: miPlate.clone(), width: 5.5, height: 0.7, depth: 5.5 };
             } else {
@@ -1408,7 +1418,7 @@
                 valid = false;
                 reason = reason || 'Mounting hardware failed the final bulkhead-footprint containment audit';
             }
-            return { segments, flange, valid, reason, footprintValid };
+            return { segments, flange, valid, reason, footprintValid, checks: state.atmosMountOpt === 2 ? option2Checks : null };
         }
 
         function computeMethodologyLayoutBase(stdKey, expertGeometry = null) {
