@@ -4539,51 +4539,29 @@
             if(sbl&&sbr) aaRows.push(aaRow('Rear Surround Speakers',
                 'L/R bracket centers '+aaFmt((state.roomW/2+sbl.x+state.roomW/2-sbr.x)/2)+' from left/right wall (respectively); '+aaPairX('SBL','SBR')+' apart; bracket center '+aaBracketAff(['SBL','SBR'])+'. Cabinet base '+aaAff(['SBL','SBR'],'base')+'; tweeter center '+aaAff(['SBL','SBR'],'tweeter')+'. WALI SWM201 — provisional wall-plate datum.'));
             else aaRows.push(aaRow('Rear Surround Speakers','Bracket datum unavailable.'));
+            // Atmos measurements in this schedule are MI-SB03 ceiling-plate-center coordinates.
+            // They are intentionally distinct from the speaker-side hole-pattern center and pivot.
             const aaAtmosRow=(label,ids,a,b,edgeZ,front)=>{
                 if(!a||!b) {
                     const missing=ids.filter(id=>!aaBracket(id));
                     const why=missing.map(id=>id+': '+(recById[id]?.mountRouteStatus||'no flange candidate returned')).join('; ');
-                    return aaRow(label,'CANDIDATE DATUM UNAVAILABLE — '+why+'. This is a missing geometry result, not a physical-template hold.');
+                    return aaRow(label,'CEILING-PLATE DATUM UNAVAILABLE — '+why+'. No installation dimensions are issued until the live geometry returns both plate centers.');
                 }
                 const z=aaMean(ids,id=>aaBracket(id)?.z);
                 const routeStates=ids.map(id=>{
                     const r=recById[id];
                     if(!r) return id+': speaker record missing';
                     if(r.mountRouteValid===true) return id+': geometric route clear';
-                    return id+': candidate only — '+(r.mountRouteStatus||'route not validated');
+                    return id+': proposed only — '+(r.mountRouteStatus||'route not validated');
                 });
-                const routeNote=' Route audit: '+routeStates.join('; ')+'.';
+                const routeNote=' Route status (separate from dimensions): '+routeStates.join('; ')+'.';
                 const edgeOffset=front?edgeZ-z:z-edgeZ;
-                const edgeText=aaFmt(edgeOffset)+(edgeOffset>=0?(front?' forward of front bulkhead edge':' behind rear bulkhead edge'):(front?' behind front bulkhead edge':' forward of rear bulkhead edge'));
+                const edgeText=aaFmt(edgeOffset)+(edgeOffset>=0?(front?' behind front bulkhead edge':' forward of rear bulkhead edge'):(front?' forward of front bulkhead edge':' behind rear bulkhead edge'));
                 const wallOffset=(state.roomW/2+aaBracket(ids[0]).x+state.roomW/2-aaBracket(ids[1]).x)/2;
-                // The 0.70×A grid targets the overhead acoustic/tweeter datum, not the ceiling flange.
-                // The 2.75" hole-pattern-to-pivot vector along the aimed axis and
-                // 3.0" vertical pivot-to-plate vector are measured MI-SB03 geometry and
-                // are implemented in the live mount solver. The separate 3.0" / 4.0"
-                // insert-to-tweeter estimate below remains provisional and is not used
-                // to derive the ceiling-plate center.
-                const mountOffsetTowardMlp=3.0, mountOffsetAboveDatum=4.0;
-                const insertPoints=ids.map(id=>{
-                    const ch=aaSpeaker(id);
-                    if(!ch) return null;
-                    const tx=Number.isFinite(ch.desiredX)?ch.desiredX:ch.x;
-                    const tz=Number.isFinite(ch.desiredZ)?ch.desiredZ:ch.z;
-                    const run=Math.hypot(tx, state.mlpZ-tz)||1;
-                    return {x:tx-(tx/run)*mountOffsetTowardMlp,z:tz+((state.mlpZ-tz)/run)*mountOffsetTowardMlp};
-                });
-                const insertWallOffset=insertPoints.every(Boolean)
-                    ? (state.roomW/2+insertPoints[0].x+state.roomW/2-insertPoints[1].x)/2 : NaN;
-                const insertSeparation=insertPoints.every(Boolean)
-                    ? Math.abs(insertPoints[0].x-insertPoints[1].x) : NaN;
-                const acousticTargetZ=aaMean(ids,id=>{const ch=aaSpeaker(id);return ch&&(Number.isFinite(ch.desiredZ)?ch.desiredZ:ch.z);});
-                const insertTargetZ=aaMean(insertPoints.map(p=>p?.z),v=>v);
-                const insertTargetY=aaMean(ids,id=>{const ch=aaSpeaker(id);return ch?(Number.isFinite(ch.tweeterY)?ch.tweeterY:ch.y)+mountOffsetAboveDatum:NaN;});
-                const uses070Grid=['hybrid','gurus','tah'].includes(state.standard);
-                const targetNote=insertPoints.every(Boolean)
-                    ? ' '+(uses070Grid?'0.70×A':'selected-methodology')+' acoustic-grid target Z '+aaFmt(acousticTargetZ)+' from front wall; assumed speaker-side insert center '+aaFmt(insertTargetZ)+' from front wall, '+aaFmt(insertWallOffset)+' from left/right walls (respectively), '+aaFmt(insertSeparation)+' apart, and '+aaFmt(insertTargetY)+' AFF; assumed insert is '+mountOffsetTowardMlp.toFixed(1)+'" horizontally toward MLP and '+mountOffsetAboveDatum.toFixed(1)+'" above tweeter/acoustic datum. PROVISIONAL — not the ceiling-bracket center.'
-                    : '';
-                const datumLabel=ids.every(id=>recById[id]?.mountRouteValid===true)?'Calculated ceiling-plate centers ':'Proposed ceiling-plate centers (diagnostic only; not approved for drilling) ';
-                return aaRow(label,datumLabel+aaFmt(z)+' into the room from the front wall; '+aaFmt(wallOffset)+' into the room from the left/right walls (respectively); '+aaFmt(a.x-b.x)+' between left/right plate centers; '+edgeText+'. Ceiling-plate center '+aaBracketAff(ids)+'. Speaker cabinet base '+aaAff(ids,'base')+'; tweeter center '+aaAff(ids,'tweeter')+'. Measured MI-SB03 transform: speaker-side hole-pattern center is 2.75" toward MLP from pivot; ceiling-plate center is 3.0" vertically above pivot.'+routeNote+' Physical upper-plate hole centers and backing/fasteners still require template verification.'+targetNote+' Horizontal HTM-200SE2; Mount-It! MI-SB03 compact/no-extension. The separate 3.0" horizontal / 4.0" vertical insert-to-tweeter estimate remains provisional.');
+                const datumLabel=ids.every(id=>recById[id]?.mountRouteValid===true)
+                    ? 'Calculated ceiling-plate centers '
+                    : 'Proposed ceiling-plate centers (diagnostic only; NOT approved for drilling) ';
+                return aaRow(label,datumLabel+aaFmt(z)+' into the room from the front wall; '+aaFmt(wallOffset)+' into the room from the left/right walls (respectively); '+aaFmt(a.x-b.x)+' between left/right ceiling-plate centers; '+edgeText+'. Ceiling-plate center '+aaBracketAff(ids)+'. Speaker cabinet base '+aaAff(ids,'base')+'; tweeter center '+aaAff(ids,'tweeter')+'.'+routeNote+' MI-SB03 geometry used by the live solver: speaker-side hole-pattern center is 2.75" toward the MLP from the pivot; ceiling-plate center is 3.0" vertically above the pivot. Physical ceiling-plate hole locations, backing, joist engagement and fasteners must still be verified against the actual mount template before drilling.');
             };
             aaRows.push(aaAtmosRow('Front Atmos Speakers',['TFL','TFR'],tfl,tfr,arch.bhStart,true));
             aaRows.push(aaAtmosRow('Rear Atmos Speakers',['TRL','TRR'],trl,trr,arch.bhEnd,false));
