@@ -1268,7 +1268,7 @@
                 // opposite the speaker aim axis; pivot -> ceiling-plate center is
                 // vertical +3.0". No generic rearward search or guessed pole offset.
                 segments = [[rearPad, miPivot, 0.55], [miPivot, miPlate, 0.25]];
-                const platePlaneMatches = Math.abs(miPlate.y - (arch.bhClearY - 0.35)) <= 0.10;
+                const platePlaneMatches = Math.abs(miPlate.y - (arch.bhClearY - 0.125)) <= 0.10;
                 const clear = segmentClearsCabinet(rearPad, miPivot, 0.55) &&
                     segmentClearsBulkhead(rearPad, miPivot, 0.55) &&
                     segmentWithinBulkheadFootprint(rearPad, miPivot, 0.55) &&
@@ -1284,7 +1284,7 @@
                         ? 'Measured MI-SB03 plate center does not align with the modeled bulkhead underside; acoustic speaker datum was preserved'
                         : 'Measured MI-SB03 pivot/plate route fails cabinet, bulkhead or hardware-footprint clearance';
                 }
-                flange = { position: miPlate.clone(), width: 5.5, height: 0.7, depth: 5.5 };
+                flange = { position: miPlate.clone(), width: 3.1, height: 0.25, depth: 1.6 };
             } else {
                 // Legacy Option 3: C-style bulkhead-face support (not exposed in current UI).
                 // The upper arm first projects 4.5" away from the bulkhead, then
@@ -3849,21 +3849,44 @@
                         speakerMountAssembly.add(rod);
                     };
 
-                    // Only collision-validated support segments are rendered. The collision
-                    // schedule uses this exact same route function before the scene is built.
-                    if (mountRoute.valid) {
+                    // Option 2 is rendered as the actual MI-SB03 arrangement: a flat
+                    // ceiling plate against the bulkhead underside and a vertical 3" drop
+                    // from that plate to the pivot. If the route is not validated, keep a
+                    // translucent red proposal visible instead of hiding the hardware.
+                    const isMeasuredSoffitMount = state.atmosMountOpt === 2 && mountRoute.flange;
+                    const previewMountMat = new THREE.MeshStandardMaterial({
+                        color: mountRoute.valid ? 0xd6a94b : 0xef4444,
+                        metalness: 0.55, roughness: 0.42,
+                        transparent: !mountRoute.valid,
+                        opacity: mountRoute.valid ? 1 : 0.48,
+                        depthWrite: mountRoute.valid
+                    });
+                    if (mountRoute.valid || isMeasuredSoffitMount) {
                         mountRoute.segments.forEach(([a, b, radius]) => addMountRod(a, b, radius));
                     }
 
-                    if (mountRoute.valid && mountRoute.flange) {
+                    if ((mountRoute.valid || isMeasuredSoffitMount) && mountRoute.flange) {
                         const flange = new THREE.Mesh(
                             new THREE.BoxGeometry(mountRoute.flange.width, mountRoute.flange.height, mountRoute.flange.depth),
-                            matYellowPole
+                            isMeasuredSoffitMount ? previewMountMat : matYellowPole
                         );
                         flange.position.copy(mountRoute.flange.position);
                         flange.castShadow = true;
                         flange.receiveShadow = true;
                         speakerMountAssembly.add(flange);
+                    }
+                    if (isMeasuredSoffitMount && !mountRoute.valid) {
+                        // Color the proposed rods red/translucent when they are shown
+                        // for diagnosis only; red hardware is not an install approval.
+                        mountRoute.segments.forEach(([a, b, radius]) => {
+                            const direction = b.clone().sub(a);
+                            const length = direction.length();
+                            if (length < 0.08) return;
+                            const rod = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 14), previewMountMat);
+                            rod.position.copy(a).add(b).multiplyScalar(0.5);
+                            rod.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+                            speakerMountAssembly.add(rod);
+                        });
                     }
                     // Horizontal Atmos Option 2 adapter: compact MI-SB03-style dual-axis
                     // hinge with 8.5-inch slotted mending plate and three-washer standoffs.
