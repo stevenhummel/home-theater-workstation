@@ -1178,8 +1178,9 @@
             const metrics = getAimedBoxMetrics(ch.x, ch.y, ch.z, ch.dims);
             // MI-SB03 measured transform (Option 2): the speaker-side hole-pattern
             // center is 2.75" toward the MLP from the pivot; the ceiling-plate
-            // center is directly above the pivot by 3.0". Keep the rear-pad point
-            // as the speaker-side hole-pattern datum used by the existing adapter.
+            // center is directly above the pivot by 3.0". The 0.55" rear-normal
+            // offset is only a provisional speaker-side datum proxy pending a
+            // physical hole-pattern-to-cabinet measurement; it is not drill-ready.
             const rearPad = center.clone()
                 .add(metrics.rearOffset)
                 .addScaledVector(metrics.rearNormal, 0.55);
@@ -4635,7 +4636,7 @@
                     ? atmosRoute.segments.reduce((total, segment) => total + segment[0].distanceTo(segment[1]), 0)
                     : 0;
                 const mountHeightInfo = ch.group === 'Atmos'
-                    ? `Btm: ${fmtFtIn(ch.bottomY)} (${ch.bottomY.toFixed(1)}) • Rear-center plate @ X:${ch.mountRearPoint.x.toFixed(1)} Y:${ch.mountRearPoint.y.toFixed(1)} Z:${ch.mountRearPoint.z.toFixed(1)} • ${atmosRoute && atmosRoute.valid ? `Support path ${routeLength.toFixed(1)}" • CLEAR` : `MOUNT ROUTE VIOLATION: ${(atmosRoute && atmosRoute.reason) || ch.mountRouteReason || 'Review geometry'}`} • ${ch.edgeDistNote}`
+                    ? `Btm: ${fmtFtIn(ch.bottomY)} (${ch.bottomY.toFixed(1)}) • ${state.atmosMountOpt === 2 && ch.mountPivotPoint && ch.mountPlatePoint ? `Speaker-side hole pattern @ X:${ch.mountRearPoint.x.toFixed(1)} Y:${ch.mountRearPoint.y.toFixed(1)} Z:${ch.mountRearPoint.z.toFixed(1)} • Pivot @ X:${ch.mountPivotPoint.x.toFixed(1)} Y:${ch.mountPivotPoint.y.toFixed(1)} Z:${ch.mountPivotPoint.z.toFixed(1)} • Ceiling plate center @ X:${ch.mountPlatePoint.x.toFixed(1)} Y:${ch.mountPlatePoint.y.toFixed(1)} Z:${ch.mountPlatePoint.z.toFixed(1)}` : `Rear-center plate @ X:${ch.mountRearPoint.x.toFixed(1)} Y:${ch.mountRearPoint.y.toFixed(1)} Z:${ch.mountRearPoint.z.toFixed(1)}`} • ${atmosRoute && atmosRoute.valid ? `Support path ${routeLength.toFixed(1)}" • CLEAR` : `MOUNT ROUTE VIOLATION: ${(atmosRoute && atmosRoute.reason) || ch.mountRouteReason || 'Review geometry'}`} • ${ch.edgeDistNote}`
                     : (state.bedMountMode === 'stands'
                         ? (ch.id === 'C' ? 'On Console Top @ 19.5"' : (ch.group === 'Sub' ? 'Floor @ 0.0"' : `Stand: ${(ch.bottomY).toFixed(1)}" (Btm @ ${ch.bottomY.toFixed(1)})`))
                         : `Wall Mount Btm @ ${ch.bottomY.toFixed(1)}" (${fmtFtIn(ch.bottomY)})`);
