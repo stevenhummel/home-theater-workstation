@@ -4464,7 +4464,30 @@
                 const edgeOffset=front?edgeZ-z:z-edgeZ;
                 const edgeText=aaFmt(edgeOffset)+(edgeOffset>=0?(front?' forward of front bulkhead edge':' behind rear bulkhead edge'):(front?' behind front bulkhead edge':' forward of rear bulkhead edge'));
                 const wallOffset=(state.roomW/2+aaBracket(ids[0]).x+state.roomW/2-aaBracket(ids[1]).x)/2;
-                return aaRow(label,'Bracket centers '+aaFmt(z)+' into the room from the front wall; '+aaFmt(wallOffset)+' into the room from the left/right walls (respectively); '+aaFmt(a.x-b.x)+' between left/right bracket centers; '+edgeText+'. Bracket center '+aaBracketAff(ids)+'. Speaker cabinet base '+aaAff(ids,'base')+'; tweeter center '+aaAff(ids,'tweeter')+'. Horizontal HTM-200SE2; Mount-It! MI-SB03 compact/no-extension, center-rear speaker attachment.');
+                // The 0.70×A grid targets the overhead acoustic/tweeter datum, not the ceiling flange.
+                // The assumed speaker-side insert offset is a separate provisional transform:
+                // 3.0" horizontally toward the live MLP and 4.0" vertically above the acoustic datum.
+                // Do not conflate this insert estimate with the ceiling-plate center; the MI-SB03
+                // pivot-to-plate / pivot-to-insert vectors still require measured orientation.
+                const mountOffsetTowardMlp=3.0, mountOffsetAboveDatum=4.0;
+                const insertPoints=ids.map(id=>{
+                    const ch=aaSpeaker(id);
+                    if(!ch) return null;
+                    const tx=Number.isFinite(ch.desiredX)?ch.desiredX:ch.x;
+                    const tz=Number.isFinite(ch.desiredZ)?ch.desiredZ:ch.z;
+                    const run=Math.hypot(tx, state.mlpZ-tz)||1;
+                    return {x:tx-(tx/run)*mountOffsetTowardMlp,z:tz+((state.mlpZ-tz)/run)*mountOffsetTowardMlp};
+                });
+                const insertWallOffset=insertPoints.every(Boolean)
+                    ? (state.roomW/2+insertPoints[0].x+state.roomW/2-insertPoints[1].x)/2 : NaN;
+                const insertSeparation=insertPoints.every(Boolean)
+                    ? Math.abs(insertPoints[0].x-insertPoints[1].x) : NaN;
+                const acousticTargetZ=aaMean(ids,id=>{const ch=aaSpeaker(id);return ch&&(Number.isFinite(ch.desiredZ)?ch.desiredZ:ch.z);});
+                const insertTargetZ=aaMean(insertPoints.map(p=>p?.z),v=>v);
+                const targetNote=insertPoints.every(Boolean)
+                    ? ' 0.70×A acoustic-grid target Z '+aaFmt(acousticTargetZ)+' from front wall; assumed speaker-side insert center '+aaFmt(insertTargetZ)+' from front wall and '+aaFmt(insertWallOffset)+' from left/right walls (respectively), '+aaFmt(insertSeparation)+' apart; assumed insert is 3.0" horizontally toward MLP and 4.0" above acoustic datum. PROVISIONAL — not the ceiling-bracket center.'
+                    : '';
+                return aaRow(label,'Bracket centers '+aaFmt(z)+' into the room from the front wall; '+aaFmt(wallOffset)+' into the room from the left/right walls (respectively); '+aaFmt(a.x-b.x)+' between left/right bracket centers; '+edgeText+'. Bracket center '+aaBracketAff(ids)+'. Speaker cabinet base '+aaAff(ids,'base')+'; tweeter center '+aaAff(ids,'tweeter')+'.'+targetNote+' Horizontal HTM-200SE2; Mount-It! MI-SB03 compact/no-extension, center-rear speaker attachment.');
             };
             aaRows.push(aaAtmosRow('Front Atmos Speakers',['TFL','TFR'],tfl,tfr,arch.bhStart,true));
             aaRows.push(aaAtmosRow('Rear Atmos Speakers',['TRL','TRR'],trl,trr,arch.bhEnd,false));
