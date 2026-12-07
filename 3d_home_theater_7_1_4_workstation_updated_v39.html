@@ -1268,7 +1268,7 @@
                 // opposite the speaker aim axis; pivot -> ceiling-plate center is
                 // vertical +3.0". No generic rearward search or guessed pole offset.
                 segments = [[rearPad, miPivot, 0.55], [miPivot, miPlate, 0.25]];
-                const platePlaneMatches = Math.abs(miPlate.y - (arch.bhClearY - 0.125)) <= 0.10;
+                const platePlaneMatches = Math.abs(miPlate.y - (arch.bhClearY - 0.35)) <= 0.10;
                 const clear = segmentClearsCabinet(rearPad, miPivot, 0.55) &&
                     segmentClearsBulkhead(rearPad, miPivot, 0.55) &&
                     segmentWithinBulkheadFootprint(rearPad, miPivot, 0.55) &&
@@ -1284,7 +1284,7 @@
                         ? 'Measured MI-SB03 plate center does not align with the modeled bulkhead underside; acoustic speaker datum was preserved'
                         : 'Measured MI-SB03 pivot/plate route fails cabinet, bulkhead or hardware-footprint clearance';
                 }
-                flange = { position: miPlate.clone(), width: 3.1, height: 0.25, depth: 1.6 };
+                flange = { position: miPlate.clone(), width: 5.5, height: 0.7, depth: 5.5 };
             } else {
                 // Legacy Option 3: C-style bulkhead-face support (not exposed in current UI).
                 // The upper arm first projects 4.5" away from the bulkhead, then
@@ -3855,8 +3855,10 @@
                     // translucent red proposal visible instead of hiding the hardware.
                     const isMeasuredSoffitMount = state.atmosMountOpt === 2 && mountRoute.flange;
                     const previewMountMat = new THREE.MeshStandardMaterial({
-                        color: mountRoute.valid ? 0xd6a94b : 0xef4444,
-                        metalness: 0.55, roughness: 0.42,
+                        color: mountRoute.valid ? 0x00d9ff : 0xff3030,
+                        emissive: mountRoute.valid ? 0x004b5c : 0x5c0000,
+                        emissiveIntensity: 0.45,
+                        metalness: 0.35, roughness: 0.38,
                         transparent: !mountRoute.valid,
                         opacity: mountRoute.valid ? 1 : 0.48,
                         depthWrite: mountRoute.valid
@@ -3873,7 +3875,22 @@
                         flange.position.copy(mountRoute.flange.position);
                         flange.castShadow = true;
                         flange.receiveShadow = true;
+                        flange.renderOrder = 20;
                         speakerMountAssembly.add(flange);
+                        if (isMeasuredSoffitMount) {
+                            const plateEdge = new THREE.LineSegments(
+                                new THREE.EdgesGeometry(flange.geometry),
+                                new THREE.LineBasicMaterial({
+                                    color: mountRoute.valid ? 0x7df3ff : 0xff7777,
+                                    depthTest: false,
+                                    transparent: true,
+                                    opacity: 1
+                                })
+                            );
+                            plateEdge.position.copy(flange.position);
+                            plateEdge.renderOrder = 21;
+                            speakerMountAssembly.add(plateEdge);
+                        }
                     }
                     if (isMeasuredSoffitMount && !mountRoute.valid) {
                         // Color the proposed rods red/translucent when they are shown
