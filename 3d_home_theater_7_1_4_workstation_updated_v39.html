@@ -1251,6 +1251,7 @@
             let flange = null;
             let valid = true;
             let reason = '';
+            let option2Checks = null;
 
             if (state.atmosMountOpt === 1) {
                 const flangeY = state.ceilH - 0.4;
@@ -1273,7 +1274,7 @@
                 // The first point is the intentional speaker-to-mount attachment datum.
                 // Allow contact at that interface; test every subsequent swept-envelope
                 // sample normally so a rod that continues into the cabinet still fails.
-                const option2Checks = {
+                option2Checks = {
                     speakerAttachmentAndRodClearance: segmentClearsCabinet(rearPad, miPivot, 0.55, true),
                     speakerToPivotBulkheadClearance: segmentClearsBulkhead(rearPad, miPivot, 0.55),
                     speakerToPivotBulkheadFootprint: segmentWithinBulkheadFootprint(rearPad, miPivot, 0.55),
@@ -1282,8 +1283,8 @@
                     pivotToPlateBulkheadFootprint: segmentWithinBulkheadFootprint(miPivot, miPlate, 0.25),
                     horizontalAdapterBulkheadFootprint: horizontalAdapterWithinBulkhead()
                 };
-                const failedOption2Check = Object.entries(option2Checks).find(([, pass]) => !pass);
-                if (failedOption2Check) {
+                const failedOption2Checks = Object.entries(option2Checks).filter(([, pass]) => !pass);
+                if (failedOption2Checks.length) {
                     valid = false;
                     const messages = {
                         speakerAttachmentAndRodClearance: 'Speaker attachment / rear support rod intersects the cabinet envelope beyond its intentional attachment point',
@@ -1294,7 +1295,7 @@
                         pivotToPlateBulkheadFootprint: 'Pivot-to-plate hardware extends outside the bulkhead footprint',
                         horizontalAdapterBulkheadFootprint: 'Horizontal speaker adapter extends outside the bulkhead footprint'
                     };
-                    reason = messages[failedOption2Check[0]];
+                    reason = failedOption2Checks.map(([key]) => messages[key]).join('; ');
                 }
                 flange = { position: miPlate.clone(), width: 5.5, height: 0.7, depth: 5.5 };
             } else {
