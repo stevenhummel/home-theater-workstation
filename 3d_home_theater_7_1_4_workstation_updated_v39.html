@@ -3861,7 +3861,7 @@
                         opacity: mountRoute.valid ? 1 : 0.48,
                         depthWrite: mountRoute.valid
                     });
-                    if (mountRoute.valid || isMeasuredSoffitMount) {
+                    if (mountRoute.valid) {
                         mountRoute.segments.forEach(([a, b, radius]) => addMountRod(a, b, radius));
                     }
 
