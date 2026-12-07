@@ -1667,51 +1667,110 @@
                     bracketType = 'Legacy Opt 3: Outboard C-Arm + Inboard Center-Rear Speaker Mount';
                     edgeDistNote = isFront ? 'Front vertical bulkhead face' : 'Rear vertical bulkhead face';
                 } else {
-                    // Option 2: preserve the MLP aim vector while solving the speaker's
-                    // smallest fore/aft and vertical corrections needed to keep the complete
-                    // MI-SB03 plate and support hardware inside the bulkhead footprint.
-                    // The measured 2.75" aim-axis and 3.0" vertical transforms are not altered.
+                    // Option 2: solve against the same complete swept-envelope audit used
+                    // by the final route validator. A plate-center-only inset is insufficient:
+                    // the speaker-to-pivot support rod and rotated adapter can overhang even
+                    // when the nominal 5.5" plate appears to fit.
                     anchorSurfaceY = arch.bhClearY;
                     const targetPlateCenterY = arch.bhClearY - 0.35;
                     const plateHalfDepth = 2.75; // provisional 5.5" plate envelope; verify actual MI-SB03 template
-                    let solvedPivot = null;
-                    let solvedPlate = null;
-                    for (let zPass = 0; zPass < 20; zPass++) {
+                    const solveAtZ = candidateZ => {
+                        let candidateY = desiredY;
+                        let candidatePivot = null;
+                        let candidatePlate = null;
+                        for (let yPass = 0; yPass < 24; yPass++) {
+                            const metrics = getAimedBoxMetrics(speakerX, candidateY, candidateZ, cab);
+                            const holePattern = new THREE.Vector3(speakerX, candidateY, candidateZ)
+                                .add(metrics.rearOffset)
+                                .addScaledVector(metrics.rearNormal, 0.55);
+                            const aimAxis = new THREE.Vector3(0, 0, 1)
+                                .applyQuaternion(metrics.quaternion).normalize();
+                            candidatePivot = holePattern.clone().addScaledVector(aimAxis, -2.75);
+                            candidatePlate = candidatePivot.clone().add(new THREE.Vector3(0, 3.0, 0));
+                            const heightError = targetPlateCenterY - candidatePlate.y;
+                            if (Math.abs(heightError) < 0.002) break;
+                            candidateY += heightError;
+                        }
+                        const candidate = {
+                            id, name, group: 'Atmos', model: 'Ascend HTM-200SE2',
+                            x: speakerX, y: candidateY, z: candidateZ, dims: cab,
+                            isFrontAtmos: isFront
+                        };
+                        const route = getAtmosMountRouteGeometry(candidate, arch);
+                        return { y: candidateY, pivot: candidatePivot, plate: candidatePlate, route };
+                    };
+
+                    // Search the full physically available room-depth interval at 0.25"
+                    // resolution, then choose the passing solution closest to the
+                    // methodology target. Every candidate is tested using the exact final
+                    // route checks (cabinet clearance, solid bulkhead clearance, swept
+                    // support-rod envelope, pivot-to-plate envelope, rotated adapter and
+                    // complete flange footprint), not a simplified plate-center proxy.
+                    const candidates = [];
+                    const zStep = 0.25;
+                    for (let candidateZ = 0; candidateZ <= state.roomD; candidateZ += zStep) {
+                        const candidateMetrics = getAimedBoxMetrics(speakerX, desiredY, candidateZ, cab);
+                        if (candidateZ - candidateMetrics.halfZ < -0.01 ||
+                            candidateZ + candidateMetrics.halfZ > state.roomD + 0.01) continue;
+                        const solved = solveAtZ(candidateZ);
+                        if (solved.route.valid && solved.route.footprintValid) {
+                            candidates.push({ z: candidateZ, ...solved });
+                        }
+                    }
+
+                    // Prefer the smallest change from CEDIA's ideal Z. If two candidates
+                    // are effectively tied, prefer the one with the larger minimum plate
+                    // edge clearance rather than relying on a tolerance-level pass.
+                    const plateClearance = candidate => {
+                        const p = candidate.plate;
+                        return Math.min(
+                            p.x + halfW - plateHalfDepth,
+                            halfW - p.x - plateHalfDepth,
+                            p.z - plateHalfDepth - arch.bhStart,
+                            arch.bhEnd - (p.z + plateHalfDepth)
+                        );
+                    };
+                    candidates.sort((a, b) =>
+                        Math.abs(a.z - desiredZ) - Math.abs(b.z - desiredZ) ||
+                        plateClearance(b) - plateClearance(a)
+                    );
+
+                    let solved = candidates[0] || null;
+                    if (solved) {
+                        speakerZ = solved.z;
+                        speakerY = solved.y;
+                        solvedPivot = solved.pivot;
+                        solvedPlate = solved.plate;
+                    } else {
+                        // Do not suppress or waive a failed physical check. Retain the
+                        // nearest plate-center projection only as a diagnostic proposal;
+                        // the final audit will keep the channel red / on HOLD.
                         speakerY = desiredY;
-                        for (let yPass = 0; yPass < 16; yPass++) {
+                        for (let yPass = 0; yPass < 24; yPass++) {
                             const metrics = getAimedBoxMetrics(speakerX, speakerY, speakerZ, cab);
                             const holePattern = new THREE.Vector3(speakerX, speakerY, speakerZ)
                                 .add(metrics.rearOffset)
                                 .addScaledVector(metrics.rearNormal, 0.55);
                             const aimAxis = new THREE.Vector3(0, 0, 1)
                                 .applyQuaternion(metrics.quaternion).normalize();
-                            const pivot = holePattern.clone().addScaledVector(aimAxis, -2.75);
-                            const plate = pivot.clone().add(new THREE.Vector3(0, 3.0, 0));
-                            solvedPivot = pivot;
-                            solvedPlate = plate;
-                            const heightError = targetPlateCenterY - plate.y;
-                            if (Math.abs(heightError) < 0.005) break;
+                            solvedPivot = holePattern.clone().addScaledVector(aimAxis, -2.75);
+                            solvedPlate = solvedPivot.clone().add(new THREE.Vector3(0, 3.0, 0));
+                            const heightError = targetPlateCenterY - solvedPlate.y;
+                            if (Math.abs(heightError) < 0.002) break;
                             speakerY += heightError;
                         }
-                        const minPlateCenterZ = arch.bhStart + plateHalfDepth;
-                        const maxPlateCenterZ = arch.bhEnd - plateHalfDepth;
-                        if (solvedPlate.z < minPlateCenterZ - 0.005) {
-                            speakerZ += (minPlateCenterZ - solvedPlate.z) * 0.9;
-                        } else if (solvedPlate.z > maxPlateCenterZ + 0.005) {
-                            speakerZ -= (solvedPlate.z - maxPlateCenterZ) * 0.9;
-                        } else {
-                            break;
-                        }
                     }
+
                     mountForeAftAdjustment = speakerZ - desiredZ;
                     mountHeightAdjustment = speakerY - desiredY;
-                    poleTopZ = solvedPivot.z;
+                    poleTopZ = solvedPivot ? solvedPivot.z : speakerZ;
                     poleLen = 3.0;
-                    const distFrontEdge = solvedPlate.z - plateHalfDepth - arch.bhStart;
-                    const distRearEdge = arch.bhEnd - (solvedPlate.z + plateHalfDepth);
+                    const distFrontEdge = solvedPlate ? solvedPlate.z - plateHalfDepth - arch.bhStart : NaN;
+                    const distRearEdge = solvedPlate ? arch.bhEnd - (solvedPlate.z + plateHalfDepth) : NaN;
                     const minEdgeDist = Math.min(distFrontEdge, distRearEdge);
-                    edgeDistNote = `Plate edge ${minEdgeDist.toFixed(2)}" from ${distFrontEdge < distRearEdge ? 'front' : 'rear'} bulkhead edge; Z correction ${mountForeAftAdjustment >= 0 ? '+' : ''}${mountForeAftAdjustment.toFixed(2)}"; height correction ${mountHeightAdjustment >= 0 ? '+' : ''}${mountHeightAdjustment.toFixed(2)}"`;
-                    bracketType = `Option 2: MI-SB03 measured 2.75" aim-axis pivot + 3.0" vertical plate (${edgeDistNote})`;
+                    const edgeStatus = solved ? 'full mount-envelope audit PASS' : 'NO FEASIBLE FULL-ENVELOPE SOLUTION — HOLD';
+                    edgeDistNote = `${edgeStatus}; plate edge ${minEdgeDist.toFixed(2)}" from ${distFrontEdge < distRearEdge ? 'front' : 'rear'} bulkhead edge; Z correction ${mountForeAftAdjustment >= 0 ? '+' : ''}${mountForeAftAdjustment.toFixed(2)}"; height correction ${mountHeightAdjustment >= 0 ? '+' : ''}${mountHeightAdjustment.toFixed(2)}"`;
+                    bracketType = `Option 2: MI-SB03 2.75" aim-axis pivot + 3.0" vertical plate (${edgeDistNote})`;
                 }
 
                 const finalMetrics = getAimedBoxMetrics(speakerX, speakerY, speakerZ, cab);
